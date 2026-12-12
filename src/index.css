@@ -1,0 +1,216 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import '@fontsource/montserrat/500.css';
+@import '@fontsource/montserrat/600.css';
+@import '@fontsource/montserrat/700.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+    font-size: 14px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading text-navy;
+  }
+  ::selection {
+    background: rgba(0, 125, 165, 0.18);
+  }
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    opacity: 0.4;
+  }
+  :focus-visible {
+    outline: 2px solid #007da5;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    /* min-w-0: a card inside a grid or flex track shrinks to the track; truncated text never widens it */
+    @apply min-w-0 rounded-lg border border-line bg-white shadow-card;
+  }
+  .card-pad {
+    @apply p-4;
+  }
+  .card-title {
+    @apply font-heading text-[13px] font-semibold uppercase tracking-wide text-navy;
+  }
+  .section-title {
+    @apply font-heading text-base font-semibold text-navy;
+  }
+  .page-title {
+    @apply font-heading text-xl font-semibold text-navy;
+  }
+  .muted {
+    @apply text-ink-muted;
+  }
+
+  /* Every variant carries the base button layout, so `btn-primary` alone renders the same as `btn btn-primary`. */
+  .btn,
+  .btn-primary,
+  .btn-navy,
+  .btn-teal,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger,
+  .btn-danger-outline {
+    @apply inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent px-3 py-2 text-[13px] font-medium leading-none transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+  .btn-lg {
+    @apply px-4 py-3 text-sm;
+  }
+  .btn-primary {
+    @apply bg-ocean text-white hover:bg-ocean-600 active:bg-ocean-700;
+  }
+  .btn-navy {
+    @apply bg-navy text-white hover:bg-navy-600;
+  }
+  .btn-teal {
+    @apply bg-teal-600 text-white hover:bg-teal-700;
+  }
+  .btn-secondary {
+    @apply border-line bg-white text-ink hover:border-navy-200 hover:bg-navy-50;
+  }
+  .btn-ghost {
+    @apply text-ink-soft hover:bg-navy-50 hover:text-navy;
+  }
+  .btn-danger {
+    @apply bg-red-600 text-white hover:bg-red-700;
+  }
+  .btn-danger-outline {
+    @apply border-red-200 bg-white text-red-700 hover:bg-red-50;
+  }
+  .icon-btn {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-navy-50 hover:text-navy disabled:opacity-40;
+  }
+
+  .label {
+    @apply mb-1 block text-xs font-medium text-ink-soft;
+  }
+  .input,
+  .select,
+  .textarea {
+    @apply block w-full rounded-md border border-line bg-white px-2.5 py-2 text-[13px] text-ink placeholder:text-ink-muted/70 focus:border-ocean focus:outline-none focus:ring-2 focus:ring-ocean/15 disabled:bg-canvas disabled:text-ink-muted;
+  }
+  .input-error {
+    @apply border-red-400 focus:border-red-500 focus:ring-red-500/15;
+  }
+  .select {
+    @apply pr-8;
+  }
+  .textarea {
+    @apply min-h-[72px] resize-y;
+  }
+  .field-error {
+    @apply mt-1 text-xs text-red-600;
+  }
+  .field-hint {
+    @apply mt-1 text-2xs text-ink-muted;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide;
+  }
+
+  .table {
+    @apply w-full border-collapse text-left text-[13px];
+  }
+  .table thead th {
+    @apply sticky top-0 z-[1] border-b border-line bg-[#F8FAFC] px-3 py-2 text-2xs font-semibold uppercase tracking-wide text-ink-muted;
+  }
+  .table tbody td {
+    @apply border-b border-line/70 px-3 py-2.5 align-middle;
+  }
+  /* Numbers, amounts and codes (Job IDs, invoice numbers) never break across lines inside tables. */
+  .table tbody td.num,
+  .table tbody td.text-right {
+    @apply whitespace-nowrap;
+  }
+  .table tbody tr {
+    @apply transition-colors;
+  }
+  .table tbody tr.row-click {
+    @apply cursor-pointer hover:bg-ocean-50/40;
+  }
+  .kv {
+    @apply grid grid-cols-[minmax(110px,40%)_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[13px];
+  }
+  .kv dt {
+    @apply text-ink-muted;
+  }
+  .kv dd {
+    @apply font-medium text-ink;
+  }
+  .tab {
+    @apply -mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 py-2.5 text-[13px] font-medium text-ink-soft hover:text-navy;
+  }
+  .tab-active {
+    @apply border-ocean text-navy;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink-soft hover:border-navy-200;
+  }
+  .chip-active {
+    @apply border-ocean bg-ocean-50 text-ocean-700;
+  }
+  .sim-tag {
+    @apply inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-amber-800;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #c4d0dc transparent;
+  }
+  .scroll-thin::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .scroll-thin::-webkit-scrollbar-thumb {
+    background: #c4d0dc;
+    border-radius: 8px;
+  }
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom), 0px);
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+.demo-watermark {
+  pointer-events: none;
+  user-select: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,275 @@
+# MARINE ONE by SUCOFINDO
+
+**One Platform. One Job ID. Seamless Marine Services.**
+
+A working prototype of an integrated marine Testing, Inspection and Certification (TIC) platform, built for the SUCOFINDO FLP 2026 (Group 9) presentation. Three applications share one data model and one Job ID per order:
+
+| App | For | Entry |
+| --- | --- | --- |
+| **Command Center (CC)** | Operations, QA/QC, laboratory, finance and management, on a desktop | `#/cc` |
+| **SIM Customer Portal** | Customers: request, track, download, raise issues | `#/sim` |
+| **DEV Field Application** | Surveyors on a phone or tablet: *Capture in the Field. Verify with Confidence. Deliver Faster.* | `#/dev` |
+
+Everything runs in the browser. There is no server, database, API key or paid service.
+
+> **Prototype notice.** All customers, vessels, people, prices, laboratory results and transactions are fictional demo data. The integrations with eProject, SIMLAB, e-Certificate, ERP Pranata, the AIS feed and INATRADE are **simulated inside the browser**. Nothing connects to SUCOFINDO or government systems. Generated PDFs carry a "NOT A VALID DOCUMENT" watermark, and virtual-account numbers are marked "DEMO – DO NOT PAY".
+
+---
+
+## Quick start
+
+You need Node.js 18 or newer. The prototype was developed with Node 22.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Then open http://localhost:5173. For the production build:
+
+```bash
+npm run build
+```
+
+```bash
+npm run preview
+```
+
+The preview serves the build at http://localhost:4173. On first load the app seeds its demo database in the browser (IndexedDB). After that, data persists across page refreshes until you reset it.
+
+**Start here:** the entry page (`#/`) lets you pick an app and a persona in one click. The **Demo guide** (`#/demo`) walks through both scenarios step by step:
+- each step's **Go** button signs in the right persona and opens the screen;
+- it ticks steps off as the data changes;
+- it shows live phone and tablet previews of the DEV app next to the Command Center.
+
+## Modules
+
+**Command Center** (`#/cc/…`)
+
+| Module | Route | What works |
+| --- | --- | --- |
+| A1 Executive dashboard | `dashboard` | KPIs computed from the records, with period, branch and service filters. FLP 2026 targets are shown in a separate, labelled section and never mixed with the simulated performance. |
+| A2 National operations map | `map` | Offline map with Priok, Perak, Bahodopi, Banjarmasin, Balikpapan, Bontang and East Kutai. Vessels move on a simulated AIS feed. Clicking a vessel opens its detail and jobs. |
+| A3 Order Hub | `orders` | Create, edit, confirm and cancel orders. Pricing uses tiered tariffs per box (containers), per tonne (coal) or per survey, with a minimum charge and contract discount. Confirming issues the Job ID, a digital work order and the eProject sync. |
+| A4 Vessel intelligence | `vessels` | Particulars, AIS status, survey history and the ship's constant trend. |
+| A5 Dispatch | `dispatch` | Ranks candidates by competency, valid certification, calibrated equipment, distance and workload, against a 2-hour SLA countdown. The assignment appears on the surveyor's DEV app immediately. |
+| A6 Survey operations | `operations` | Live check-in, checklist, EIR, damage and evidence as DEV syncs. Also: an SOS desk, the device fleet and a LS/LHV export monitor. |
+| A7 Laboratory / SIMLAB | `lab` | Receive, prepare, test, enter results, verify, issue the COA. For coal, the laboratory quality is combined with the draft-survey quantity under the same Job ID. |
+| A8 QA/QC | `qa` | Approval is blocked while mandatory evidence is incomplete. Approving issues the e-Certificate with QR verification; a revision can be requested instead. |
+| A9 Billing / ERP Pranata | `billing` | An invoice is generated automatically when a job closes (target ≤ 1 day), with a virtual account (demo), e-Faktur reference, payment recording and reminders. |
+| A10 Operational excellence | `excellence` | Service-standard KPIs computed from timestamps: dispatch ≤ 2 h, same-shift evidence, same-day certificate, invoice ≤ 1 day, complaint SLA, portal share. |
+| Complaints, Integrations, Settings | `complaints`, `integrations`, `settings` | Complaint desk with SLA. Integration message log with outage simulation and retry. Tariffs, surveyors, equipment, customers, and demo-data controls. |
+
+**SIM Customer Portal** (`#/sim/…`)
+- **B1 Dashboard**
+- **B2 Request service:** the order appears in the Order Hub at once.
+- **B3 Tracking:** the timeline runs Order Submitted → Order Confirmed → Surveyor Assigned → Inspection in Progress → Laboratory Testing (when applicable) → QA/QC Review → Certificate Issued → Invoice Issued.
+- **B4 Documents & invoices**
+- **B5 Complaints with SLA**
+
+Customers see only their own orders and QA-approved documents.
+
+**DEV Field Application** (`#/dev/…`)
+- Phone layout with a bottom tab bar. Tablet landscape shows split screens, with Save draft and Submit always visible.
+- Home, work orders and E-Instruction.
+- Safety checklist with check-in; the survey cannot start until every item is confirmed.
+- Digital Container EIR with a tappable container diagram.
+- Draft survey with stages, an AI draft-reading assistant (simulated) and the calculation steps.
+- Coal sampling, LPG custody, stuffing, bunker, pre-loading, lashing and on/off-hire forms, plus a generic form for the other services.
+- Evidence capture: camera, gallery or sample image, with annotation, timestamp, position source and SHA-256 hash.
+- Vessel history (including legacy I-Marine records), and a draft-survey calculator for practice.
+- Offline sync centre with an ordered upload queue.
+- SOS.
+- Submission with validation, a declaration, and the revision loop.
+
+## Demo personas
+
+Every persona is a one-click demo sign-in with no password. You can switch role from the avatar menu in any app.
+
+| Persona | Role | Use for |
+| --- | --- | --- |
+| Ratna Kusumawardani | Executive management | Dashboard, map, excellence |
+| Dimas Ardiansyah | Operations coordinator | Order Hub, dispatch, operations, closing jobs |
+| Maria Lestari | QA/QC reviewer | Approvals and revisions |
+| Dewi Puspitasari | Laboratory officer | SIMLAB workflow, COA |
+| Rina Marlina | Finance | Invoices and payments |
+| Kevin Halim | Customer: Nusantara Shipping Logistics (Demo) | SIM portal |
+| Budi Santoso | Surveyor, Tanjung Priok | Featured container survey |
+| Agus Prasetyo | Surveyor, Banjarmasin | Draft survey + coal sampling |
+| Rizky Maulana | Surveyor, Tanjung Priok | Revision example (MO-2027-000116) |
+
+## Demo scenarios
+
+The demo clock always shows **Monday 13 December 2027**, using the current time of day in WIB, so the seeded data always has a consistent "today".
+
+### 1. Featured end-to-end flow: MO-2027-000128, Container Condition / Damage Survey
+
+The order is for MV Nusantara Star at Tanjung Priok, container DEMU 123456-7, for Nusantara Shipping Logistics (Demo). It starts as **New Order**.
+
+1. SIM – submit the request. Skip this step in "Order already submitted" mode.
+2. CC Order Hub – review the order: customer, vessel, container, and the tariff price.
+3. CC – confirm. The digital work order is issued and the Job ID syncs to eProject (simulated).
+4. CC Dispatch – assign a qualified surveyor within 2 hours.
+5. DEV – the assignment appears on Budi's phone.
+6. DEV – read the E-Instruction and accept.
+7. DEV – complete the safety checklist and check in. Start stays blocked until then.
+8. DEV – record the Digital Container EIR: container number (ISO 6346 format), seal, size/type, ISO code.
+9. DEV – mark damage on the container diagram and attach a photo.
+10. DEV – capture geo-tagged, annotated evidence.
+11. Optional: DEV – go offline and watch the sync queue.
+12. CC Survey Operations – follow live progress.
+13. DEV – submit with validation and the declaration.
+14. CC QA/QC – review with the evidence gate (compare with MO-2027-000117, which is blocked).
+15. CC – approve to issue the e-Certificate with QR verification.
+16. SIM – the customer sees "Certificate Issued".
+17. SIM – download the certificate and verify its QR code.
+18. CC – close the job. The invoice is generated automatically.
+19. CC Finance – review the invoice.
+20. SIM – the customer downloads the invoice PDF.
+
+### 2. Draft survey + coal sampling: MO-2027-000126 (the evolution of I-Marine)
+
+The job is for MV Borneo Pride at Taboneo anchorage, B/L 50,250 MT. The initial and intermediate stages are already recorded.
+
+1. As Agus, open the job on the DEV tablet view.
+2. Add the final stage; deductibles are copied from the previous stage.
+3. Read the drafts with the AI assistant (simulated), then verify them manually.
+4. Review the calculation steps (trim and density corrections, constant vs. vessel history, B/L difference), complete the coal sampling form, and submit.
+5. The sample is registered in SIMLAB (simulated).
+6. Laboratory: receive, prepare, test and enter the results. GCV (gar) is calculated from adb. Verify, then issue the COA.
+7. QA/QC approves quantity and quality. The certificate is issued and the LS goes to INATRADE (simulated).
+8. The dashboard and vessel history reflect the completed job.
+
+### 3. Other things worth showing
+
+- **Evidence gate:** MO-2027-000117 lists the missing mandatory items, and approval is refused.
+- **Revision loop:** MO-2027-000116 (Rizky Maulana) carries QA comments; fix and resubmit on DEV.
+- **Offline-first:** DEV → Sync centre → Offline mode. Keep working; on reconnect, items upload in their original order.
+- **SOS:** DEV → SOS sends nothing outside the app. The alert reaches CC → Survey Operations → SOS, where it is acknowledged and resolved.
+- **Integration outage:** CC → Integrations → simulate an eProject outage. Messages queue, and when the service is restored they are retried.
+- **Complaints with SLA:** SIM → Support → raise a complaint; CC → Complaints → reply.
+- **Verification page:** `#/verify` accepts a certificate or report verification code, or an invoice number (for example `INV/MO/2027/12/00101`).
+
+### Resetting the demo
+
+**Reset demo data** is on the entry page, in the Demo guide, and in CC → Settings → Demo data. It asks for confirmation and offers two starting points:
+- **Order already submitted:** MO-2027-000128 waits in the Order Hub as New Order.
+- **Clean start:** no featured order yet. Submitting it live from the SIM portal gives it Job ID MO-2027-000128.
+
+The seeded data is deterministic. Job IDs, invoices, payments and laboratory results are the same whatever time of day you reset; only the timestamps move with the clock.
+
+## How it works
+
+- **Virtual backend** (`src/api/`): the business rules live here, independent of the screens. They cover pricing, dispatch eligibility, the QA evidence gate, the auto-invoice, SLAs, KPIs, customer data scoping and simulated integration messages. Every write goes through one transaction function (`commit` in `src/store/db.ts`), which updates the in-memory store and writes an audit trail.
+- **Persistence:** the store (zustand) is saved to IndexedDB (`marine-one-demo`).
+- **Cross-tab sync:** changes are broadcast to other tabs with `BroadcastChannel`. You can open CC, SIM and DEV in separate windows and see updates appear live. One "leader" tab runs the simulated AIS feed and the SLA monitor.
+- **DEV device model:** each surveyor device keeps its own work orders, drafts, evidence and upload queue. Offline mode and poor connectivity can be simulated, and the queue replays in order with SOS first.
+- **Documents:** PDFs (work order, field report, EIR, draft survey report, COA, certificate, invoice, LS/LHV export documents) are generated in the browser with jsPDF. Each carries the SUCOFINDO logo, Job ID, document number, QR verification code and the demo watermark.
+- **Map:** an offline GeoJSON (`src/data/geo/region.json`) drawn with d3-geo and d3-zoom, so no tile service is needed.
+
+```
+src/
+  api/        business rules (jobs, pricing, field, qa, lab, billing, complaints, kpi, access, system)
+  store/      in-memory store, IndexedDB persistence, sessions, DEV device state
+  data/       types, checklists, service forms, seed generator, map data
+  cc/ sim/ dev/  the three applications
+  pages/      entry, demo login, demo guide, verification page
+  ui/         shared components (diagram, timeline, evidence, documents, toasts)
+  pdf/        PDF builders
+  lib/        clock, formatting, draft survey calculation, simulated hydrostatics, SHA-256
+tests/e2e/    browser checks (Playwright scripts)
+```
+
+## What is simulated, and how the screen says so
+
+| Area | In this prototype | Label |
+| --- | --- | --- |
+| eProject, SIMLAB, e-Certificate, ERP Pranata, AIS, INATRADE | Messages are written to an in-browser integration log, with latency, outages and retries | "simulated" next to every reference number and system name |
+| Virtual-account payments | Fictional numbers; payments are recorded by hand in Finance | "DEMO – DO NOT PAY" |
+| GPS | Uses the device's location when the browser permits it; otherwise falls back to a simulated position | "SIMULATED GPS" with the reason |
+| AI draft reading | Returns a plausible suggestion from a sample image; the surveyor must verify it before applying | "Simulated AI feature" |
+| Hydrostatics | Demo tables, not vessel data. The calculation follows the usual draft-survey steps (mean of means, trim corrections, density correction, deductibles) but **has not been validated against any certified procedure** | "SIMULATED demo table – not vessel data" |
+| SOS | Delivered only inside Marine One: no SMS, call, radio or e-mail | "Demonstration mode" panel |
+| Laboratory results | Generated values | "Laboratory results are simulated" on the COA |
+| Customers, vessels, people | Fictional | Company names end in "(Demo)" |
+
+## Known limitations
+
+- **Verification needs the same browser.** `#/verify` looks documents up in the local database, so a QR code scanned on another device will not find them. A production system needs a server-side document registry.
+- **Data is per browser.** Each browser profile keeps its own copy of the data; there is no shared multi-user backend. Clearing site data resets the demo.
+- **Demo sign-in only.** Roles are enforced in the screens and in the browser-side rules layer, which is not a security boundary.
+- **ISO 6346:** container numbers are checked for format only; the check digit is not validated. The featured container DEMU 123456-7 would fail a check-digit test (the computed digit is 0).
+- **Same-officer laboratory verification** is allowed for convenience, and the COA says so. Production should enforce four-eyes verification.
+- **Portal share** (orders submitted through SIM) is a proxy for the FLP "jobs tracked on portal" KPI.
+- **PDF fonts:** the PDFs use the standard PDF fonts, so characters outside Western European Latin (e.g. Δ, Σ) are written out ("Delta", "Sum").
+- **Browser coverage:** tested only in Chromium, at 1440×900, 1024×768 and 390×844. Safari, Firefox and physical devices have not been tested.
+
+## Testing
+
+```bash
+npm test
+```
+
+There are 15 unit tests:
+- draft survey calculation;
+- seed consistency, including a check that the seed does not depend on the time of day;
+- the SHA-256 fallback, checked against Node's crypto.
+
+```bash
+npm run typecheck
+```
+
+The browser checks in `tests/e2e/` use Playwright, which is deliberately not a project dependency. To run them, install it once:
+
+```bash
+npm i --no-save playwright
+```
+
+```bash
+npx playwright install chromium
+```
+
+Start `npm run preview`, then run each check:
+
+```bash
+node tests/e2e/smoke.cjs
+```
+
+```bash
+node tests/e2e/featured.cjs
+```
+
+```bash
+node tests/e2e/draft-survey.cjs
+```
+
+```bash
+node tests/e2e/secondary.cjs
+```
+
+Screenshots and downloaded PDFs go to `test-results/`. Set `BASE` to test another address. Latest results:
+
+| Check | Result |
+| --- | --- |
+| Smoke | 49 routes |
+| Featured flow | 17 checkpoints, covering the 20 guide steps plus the blocked-approval case |
+| Draft survey flow | 13 checkpoints |
+| Secondary features | 13 checkpoints: reset, SIM order, integration outage, complaints, offline SOS, verification, demo guide |
+
+All four passed with zero console errors.
+
+## Deployment
+
+- `npm run build` writes static files to `dist/`. The base path is relative and routing is hash-based, so you can host the folder on any static host or in a sub-folder (GitHub Pages, Netlify, S3, IIS, Nginx) without rewrite rules.
+- Serve it over **HTTPS**. The service worker (installable PWA, offline after first load), geolocation and Web Crypto all need a secure context; `localhost` counts as one. Over plain HTTP the app still works, but GPS falls back to the labelled simulated position and evidence hashes are computed in script.
+- Each viewer gets their own copy of the demo data. For a board presentation on one laptop, use the Demo guide's device previews, or open CC, SIM and DEV in separate windows of the same browser.
+
+## Sources and attributions
+
+- **SUCOFINDO name and logo:** the logo files were taken from the presentation material supplied for this project. They are trademarks of PT SUCOFINDO, used here only for this internal prototype.
+- **FLP 2026 figures:** the revenue path, the IDR 350 bn gap, EBITDA margin, NPV/IRR/payback, 2027 process targets, complaint areas and port ecosystems come from the FLP 2026 Group 9 final presentation, which is based on RJPP 2026–2030. They are planning estimates and **need validation** before any external use (`FLP_TARGETS` in `src/api/kpi.ts`).
+- **I-Marine Banjarmasin:** the legacy records in vessel history are simulated examples inspired by the I-Marine 2023 innovation deck. They are not real survey records.
+- **Map:** country outlines from Natural Earth (public domain) via the `world-atlas` package. They are pre-generated, and `npm run geo` rebuilds them.
