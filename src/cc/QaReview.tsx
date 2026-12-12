@@ -95,7 +95,7 @@ export default function QaReview() {
           <FieldDataPanel db={db} job={job} />
         </div>
         <div className="space-y-4 xl:sticky xl:top-[72px] xl:self-start">
-          <Card title="Approval gate" subtitle="Mandatory data & evidence rules (server-side)">
+          <Card title="Approval gate" subtitle="Mandatory data & evidence rules, enforced on approval">
             <div className="mb-3 flex items-center gap-3">
               <ProgressBar value={ev.percent} tone={ev.ok ? 'teal' : 'red'} className="flex-1" height={8} />
               <span className="num font-heading text-lg font-semibold text-navy">{ev.percent}%</span>

@@ -1,5 +1,5 @@
 /**
- * Server-side handlers for DEV field operations. The DEV app queues these as
+ * Virtual-backend handlers for DEV field operations (they run in the browser in this prototype). The DEV app queues these as
  * sync operations (offline-first) and the sync engine calls them when online.
  */
 import type { CheckIn, Evidence, InspectionDraft, Job, LabSample, Measurement, Report, SafetyChecklistState, SosAlert } from '@/data/types';
