@@ -102,10 +102,10 @@ export function ChartTip({ active, payload, label, fmt, names }: { active?: bool
 }
 
 /** Single-series column chart (≤24 px columns, 4 px rounded cap, square at the baseline). */
-export function ColumnChart<T extends Record<string, unknown>>({ data, x, y, name, fmt, axisFmt, height = 220, refLine, labelKeys, color = SERIES[0] }: { data: T[]; x: keyof T & string; y: keyof T & string; name: string; fmt: (v: number) => string; axisFmt?: (v: number) => string; height?: number; refLine?: { value: number; label: string }; labelKeys?: string[]; color?: string }) {
+export function ColumnChart<T extends Record<string, unknown>>({ data, x, y, name, fmt, axisFmt, height = 220, fill = false, refLine, labelKeys, color = SERIES[0] }: { data: T[]; x: keyof T & string; y: keyof T & string; name: string; fmt: (v: number) => string; axisFmt?: (v: number) => string; height?: number; /** Grow to the card's height (never below `height`), e.g. beside a taller card in the same grid row. */ fill?: boolean; refLine?: { value: number; label: string }; labelKeys?: string[]; color?: string }) {
   return (
-    <div style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
+    <div className={fill ? 'h-full' : undefined} style={fill ? { minHeight: height } : { height }}>
+      <ResponsiveContainer width="100%" height="100%" minHeight={fill ? height : undefined}>
         <BarChart data={data} margin={{ top: 18, right: 8, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} strokeWidth={1} />
           <XAxis dataKey={x} tick={TICK_STYLE} tickLine={false} axisLine={{ stroke: AXIS }} interval={0} />
@@ -136,7 +136,7 @@ export function ColumnChart<T extends Record<string, unknown>>({ data, x, y, nam
 }
 
 /** Small-multiple line (one series, optional dashed target line, end value label). */
-export function MiniLine<T extends Record<string, unknown>>({ data, x, y, name, fmt, height = 120, target, domain = [0, 100], color = SERIES[0] }: { data: T[]; x: keyof T & string; y: keyof T & string; name: string; fmt: (v: number) => string; height?: number; target?: { value: number; label: string }; domain?: [number, number]; color?: string }) {
+export function MiniLine<T extends Record<string, unknown>>({ data, x, y, name, fmt, tickFmt, height = 120, target, domain = [0, 100], color = SERIES[0] }: { data: T[]; x: keyof T & string; y: keyof T & string; name: string; fmt: (v: number) => string; /** Shorter x-axis tick text; tooltip and table keep the full label. */ tickFmt?: (label: string) => string; height?: number; target?: { value: number; label: string }; domain?: [number, number]; color?: string }) {
   const lastIdx = (() => {
     for (let i = data.length - 1; i >= 0; i--) if (data[i][y] !== null && data[i][y] !== undefined) return i;
     return -1;
@@ -144,9 +144,10 @@ export function MiniLine<T extends Record<string, unknown>>({ data, x, y, name, 
   return (
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 14, right: 34, left: 0, bottom: 0 }}>
+        <LineChart data={data} margin={{ top: 14, right: 40, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={GRID} />
-          <XAxis dataKey={x} tick={TICK_STYLE} tickLine={false} axisLine={{ stroke: AXIS }} interval={0} />
+          {/* Small multiples are narrow: let the axis skip labels rather than run them together. */}
+          <XAxis dataKey={x} tick={TICK_STYLE} tickLine={false} axisLine={{ stroke: AXIS }} interval="equidistantPreserveStart" minTickGap={4} tickFormatter={tickFmt} />
           <YAxis domain={domain} tick={TICK_STYLE} tickLine={false} axisLine={false} width={36} tickCount={3} tickFormatter={(v: number) => fmt(v)} />
           <Tooltip cursor={{ stroke: AXIS, strokeWidth: 1 }} content={<ChartTip fmt={fmt} names={{ [y]: name }} />} />
           {target && <ReferenceLine y={target.value} stroke={REF} strokeWidth={1.5} strokeDasharray="6 4" label={{ value: target.label, position: 'insideBottomLeft', fill: REF, fontSize: 10 }} />}

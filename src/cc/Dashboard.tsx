@@ -163,7 +163,7 @@ export default function Dashboard() {
           subtitle="IDR million, excluding VAT · last 6 months · simulated records"
           table={{ columns: ['Month', 'Revenue (IDR)', 'Jobs closed'], rows: months.map((m) => [m.label, fmtNum(m.revenue), m.jobs]) }}
         >
-          <ColumnChart data={months} x="label" y="revenueMn" name="Invoiced revenue (IDR mn)" fmt={(v) => `${fmtNum(v, v < 10 ? 1 : 0)} mn`} axisFmt={(v) => fmtNum(v)} labelKeys={[months[months.length - 1]?.label]} />
+          <ColumnChart data={months} x="label" y="revenueMn" name="Invoiced revenue (IDR mn)" fmt={(v) => `${fmtNum(v, v < 10 ? 1 : 0)} mn`} axisFmt={(v) => fmtNum(v)} labelKeys={[months[months.length - 1]?.label]} fill />
         </ChartCard>
 
         <Card title="Service standards" subtitle={`Compliance in ${periodLabel}, from job timestamps`} actions={<Link to="/cc/excellence" className="text-xs font-semibold text-ocean hover:underline">Details</Link>}>
@@ -188,7 +188,7 @@ export default function Dashboard() {
           ] as const
         ).map(([key, label, target]) => (
           <ChartCard key={key} title={label} subtitle="% of jobs per month" table={{ columns: ['Month', '%'], rows: months.map((m) => [m.label, m[key] === null ? '—' : `${(m[key] as number).toFixed(1)}%`]) }}>
-            <MiniLine data={months} x="label" y={key} name={label} fmt={pctFmt} target={target ? { ...target } : undefined} />
+            <MiniLine data={months} x="label" y={key} name={label} fmt={pctFmt} tickFmt={(l) => l.split(' ')[0]} target={target ? { ...target } : undefined} />
           </ChartCard>
         ))}
       </div>
