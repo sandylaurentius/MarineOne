@@ -1,6 +1,6 @@
 /**
  * Operational KPIs computed from demo records (SIMULATED operational data).
- * FLP strategic targets are kept separately in FLP_TARGETS and are never
+ * FLP process targets are kept separately in FLP_TARGETS and are never
  * derived from these records.
  */
 import type { Job, ServerDB, ServiceCode } from '@/data/types';
@@ -206,23 +206,11 @@ export function jobsBy(db: ServerDB, f: KpiFilter, by: 'service' | 'branch') {
   return out;
 }
 
-/** FLP 2026 strategic targets (from the FLP Group 9 final presentation). Not computed from demo data. */
+/**
+ * FLP 2027 process targets (FLP 2026 Group 9 final presentation; pending validation). Shown only as reference
+ * lines next to KPIs computed from the demo records, never mixed into them.
+ */
 export const FLP_TARGETS = {
-  revenuePath: [
-    { year: 2025, value: 708, label: 'Actual (baseline)' },
-    { year: 2027, value: 822 },
-    { year: 2028, value: 884 },
-    { year: 2029, value: 949 },
-    { year: 2030, value: 1058, label: 'SOM target' },
-  ],
-  gapIdrBn: 350,
-  ebitdaMargin: [
-    { year: 2026, value: 23.3 },
-    { year: 2027, value: 23.2 },
-    { year: 2028, value: 23.5 },
-    { year: 2029, value: 23.6 },
-    { year: 2030, value: 24.1 },
-  ],
   process2027: {
     jobsTrackedOnPortal: 60,
     invoicesOnSchedule: 90,
@@ -231,17 +219,4 @@ export const FLP_TARGETS = {
     csi: 90.0,
     retention: 90.0,
   },
-  portfolio: { npvIdrBn: 76.8, irrPct: 69.9, payback: 2029, peakFundingIdrBn: 40.2 },
-  complaintAreas: [
-    { area: 'Work process & quality', pct: 18.5 },
-    { area: 'Payment & billing', pct: 10.8 },
-    { area: 'After-sales service', pct: 6.9 },
-    { area: 'Quotation & order', pct: 3.4 },
-  ],
-  ecosystems: [
-    { name: 'Tanjung Priok', exportUsdBn: 64.8, share: 24.0 },
-    { name: 'Tanjung Perak', exportUsdBn: 21.1, share: 7.8 },
-    { name: 'Bahodopi', exportUsdBn: 16.4, share: 6.1 },
-  ],
-  source: 'FLP 2026 Group 9 final presentation (RJPP 2026–2030 based; estimates pending validation)',
 };

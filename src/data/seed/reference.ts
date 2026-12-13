@@ -1,9 +1,6 @@
 /**
  * Reference master data for the demo.
- * People, customers and vessels are fictional. Service portfolio figures
- * (2025 revenue, 2030 SOM target, gap and 5-year NPV) come from the
- * FLP 2026 Group 9 final presentation and are shown as strategy context,
- * never as operational results.
+ * People, customers and vessels are fictional.
  */
 import type {
   Branch,
@@ -24,7 +21,7 @@ import { imoWithCheck } from './rng';
 const iso = (ms: number) => new Date(ms).toISOString();
 
 export const ROLES: Role[] = [
-  { id: 'executive', name: 'Executive Management', app: 'cc', description: 'Business performance, FLP targets, branch & service portfolio', permissions: ['dashboard', 'map', 'reports', 'excellence', 'vessels', 'orders:view'] },
+  { id: 'executive', name: 'Executive Management', app: 'cc', description: 'Business performance, service standards, branch & service KPIs', permissions: ['dashboard', 'map', 'reports', 'excellence', 'vessels', 'orders:view'] },
   { id: 'ops', name: 'Operations Coordinator', app: 'cc', description: 'Order Hub, dispatch, survey operations, complaints', permissions: ['orders', 'dispatch', 'operations', 'vessels', 'map', 'complaints', 'equipment', 'close'] },
   { id: 'surveyor', name: 'Marine Surveyor', app: 'dev', description: 'DEV field application: work orders, inspections, evidence', permissions: ['field'] },
   { id: 'qaqc', name: 'QA/QC Reviewer', app: 'cc', description: 'Technical review, revision requests, approval & e-certificate', permissions: ['qa', 'operations', 'orders:view', 'close'] },
@@ -71,7 +68,6 @@ const ev = (...pairs: [Service['requiredEvidence'][number]['category'], number][
 const SERVICES_RAW: Omit<Service, 'id'>[] = [
   {
     code: 'CTR', name: 'Container Condition / Damage Survey', shortName: 'Container Survey', segment: 'Container', vesselType: 'Container ship',
-    portfolio: 'viable', quadrant: 'Unproven, large gap', npvIdrBn: 91.0, revenue2025IdrBn: 0.81, som2030IdrBn: 95.92, gap2030IdrBn: 95.11,
     pricingUnit: 'per_box', labRequired: false, module: 'eir',
     description: 'Condition and damage survey of containers with a Digital Equipment Interchange Receipt (EIR), geotagged photos and damage map.',
     sopRef: 'SOP-MO-CTR-01 (demo reference, CTU Code practice)',
@@ -82,7 +78,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'STF', name: 'Stuffing / Unstuffing Supervision', shortName: 'Stuffing', segment: 'Container', vesselType: 'Container ship',
-    portfolio: 'viable', quadrant: 'Unproven, large gap', npvIdrBn: 12.9, revenue2025IdrBn: 4.57, som2030IdrBn: 38.37, gap2030IdrBn: 33.8,
     pricingUnit: 'per_box', labRequired: false, module: 'stuffing',
     description: 'Supervision of container stuffing/unstuffing: container suitability, cargo count & condition, securing and sealing.',
     sopRef: 'SOP-MO-STF-01 (demo reference)',
@@ -93,7 +88,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'COAL', name: 'Coal & Mineral Sampling and Quality Analysis', shortName: 'Coal Sampling', segment: 'Coal & Mineral', vesselType: 'Bulk carrier / barge',
-    portfolio: 'viable', quadrant: 'Proven, large gap', npvIdrBn: 21.9, revenue2025IdrBn: 579.25, som2030IdrBn: 651.73, gap2030IdrBn: 72.48,
     pricingUnit: 'per_mt', labRequired: true, module: 'coal',
     description: 'Loading supervision, increment sampling and laboratory analysis (SIMLAB) with Certificate of Analysis, combined with draft survey quantity.',
     sopRef: 'SOP-MO-COAL-01 (demo reference; ISO 13909 / ASTM D2234 sampling practice)',
@@ -104,7 +98,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'DRAFT', name: 'Draft Survey (Initial + Final)', shortName: 'Draft Survey', segment: 'Draft Survey', vesselType: 'Bulk carrier',
-    portfolio: 'viable', quadrant: 'Proven, large gap', npvIdrBn: 2.0, revenue2025IdrBn: 56.72, som2030IdrBn: 74.02, gap2030IdrBn: 17.3,
     pricingUnit: 'per_survey', labRequired: false, module: 'draft',
     description: 'Cargo quantity by displacement: draft readings, density, deductibles, trim and density corrections (I-Marine calculator evolution).',
     sopRef: 'SOP-MO-DRAFT-01 (demo reference; sequence modelled on the UN/ECE draught survey code, simplified)',
@@ -115,7 +108,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'LPG', name: 'Custody Transfer – Quantity & Quality LPG', shortName: 'LPG Custody', segment: 'LPG & LNG', vesselType: 'LPG carrier',
-    portfolio: 'viable', quadrant: 'Unproven, large gap', npvIdrBn: 15.5, revenue2025IdrBn: 20.23, som2030IdrBn: 46.15, gap2030IdrBn: 25.93,
     pricingUnit: 'per_transfer', labRequired: false, module: 'lpg',
     description: 'Ship/shore custody transfer measurement of LPG: gauging, temperature, pressure, density and quantity calculation.',
     sopRef: 'SOP-MO-LPG-01 (demo reference, simplified calculation)',
@@ -126,7 +118,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'BUNKER', name: 'Bunker Survey (ROB / Delivery)', shortName: 'Bunker', segment: 'Other', vesselType: 'All cargo ships',
-    portfolio: 'viable', quadrant: 'Unproven, large gap', npvIdrBn: 1.6, revenue2025IdrBn: 10.9, som2030IdrBn: 33.2, gap2030IdrBn: 22.29,
     pricingUnit: 'per_survey', labRequired: false, module: 'bunker',
     description: 'Remaining-on-board and bunker delivery quantity survey: soundings, temperature, density and volume correction.',
     sopRef: 'SOP-MO-BNK-01 (demo reference)',
@@ -137,7 +128,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'PRELOAD', name: 'Pre-loading / Cargo Condition Survey', shortName: 'Pre-loading', segment: 'Other', vesselType: 'General cargo',
-    portfolio: 'viable', quadrant: 'Unproven, small gap', npvIdrBn: 5.6, revenue2025IdrBn: 1.49, som2030IdrBn: 13.51, gap2030IdrBn: 12.03,
     pricingUnit: 'per_survey', labRequired: false, module: 'preload',
     description: 'Condition of steel / project cargo before loading: marks, count, rust grading, damage and packing.',
     sopRef: 'SOP-MO-PRE-01 (demo reference)',
@@ -148,7 +138,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'LASH', name: 'Lashing & Securing Survey', shortName: 'Lashing', segment: 'Other', vesselType: 'General cargo / container',
-    portfolio: 'viable', quadrant: 'Unproven, small gap', npvIdrBn: 3.4, revenue2025IdrBn: 0.07, som2030IdrBn: 9.38, gap2030IdrBn: 9.31,
     pricingUnit: 'per_survey', labRequired: false, module: 'lashing',
     description: 'Verification of cargo lashing and securing arrangement against the Cargo Securing Manual.',
     sopRef: 'SOP-MO-LSH-01 (demo reference)',
@@ -159,7 +148,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'HIRE', name: 'On/Off-Hire Condition Survey', shortName: 'On/Off-hire', segment: 'Other', vesselType: 'All cargo ships',
-    portfolio: 'viable', quadrant: 'Unproven, small gap', npvIdrBn: 2.6, revenue2025IdrBn: 0.17, som2030IdrBn: 7.85, gap2030IdrBn: 7.68,
     pricingUnit: 'per_survey', labRequired: false, module: 'hire',
     description: 'Condition of vessel and bunkers on delivery/redelivery under charter party.',
     sopRef: 'SOP-MO-HIRE-01 (demo reference)',
@@ -170,7 +158,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'TANK', name: 'Tank / Wall-wash Cleanliness Inspection', shortName: 'Tank cleanliness', segment: 'Liquid Bulk', vesselType: 'Tanker',
-    portfolio: 'review', npvIdrBn: -1.7, revenue2025IdrBn: 11.13, som2030IdrBn: 30.98, gap2030IdrBn: 19.85,
     pricingUnit: 'per_survey', labRequired: false, module: 'generic',
     description: 'Visual and wall-wash inspection of cargo tanks before loading.', sopRef: 'SOP-MO-TNK-01 (demo reference)',
     scope: ['Visual tank inspection', 'Wall-wash sampling', 'Acceptance / rejection'], requiredEquipment: ['tablet', 'torch'],
@@ -178,7 +165,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'LIQQ', name: 'Cargo Quantity & Quality Inspection (Liquid Bulk)', shortName: 'Liquid Q&Q', segment: 'Liquid Bulk', vesselType: 'Tanker',
-    portfolio: 'review', npvIdrBn: -30.4, revenue2025IdrBn: 18.17, som2030IdrBn: 34.36, gap2030IdrBn: 16.18,
     pricingUnit: 'per_survey', labRequired: false, module: 'generic',
     description: 'Ullage, sampling and laboratory analysis of liquid bulk cargo.', sopRef: 'SOP-MO-LIQ-01 (demo reference)',
     scope: ['Ullage & temperature', 'Sampling', 'Quantity calculation'], requiredEquipment: ['uti_meter', 'thermometer', 'tablet'],
@@ -186,7 +172,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'HOLD', name: 'Hold Cleanliness & Hatch Cover Test', shortName: 'Hold cleanliness', segment: 'Other', vesselType: 'Bulk carrier',
-    portfolio: 'review', npvIdrBn: -2.5, revenue2025IdrBn: 0.12, som2030IdrBn: 9.12, gap2030IdrBn: 9.0,
     pricingUnit: 'per_survey', labRequired: false, module: 'generic',
     description: 'Hold cleanliness inspection and hatch cover weathertightness test.', sopRef: 'SOP-MO-HLD-01 (demo reference)',
     scope: ['Hold cleanliness', 'Hatch cover test', 'Pass / fail record'], requiredEquipment: ['tablet', 'torch'],
@@ -194,7 +179,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'TALLY', name: 'Cargo Tally & Quantity (General & Bag Cargo)', shortName: 'Cargo tally', segment: 'Other', vesselType: 'General cargo',
-    portfolio: 'review', npvIdrBn: -38.7, revenue2025IdrBn: 0.03, som2030IdrBn: 4.2, gap2030IdrBn: 4.17,
     pricingUnit: 'per_survey', labRequired: false, module: 'generic',
     description: 'Tally of general and bagged cargo during loading/discharge.', sopRef: 'SOP-MO-TLY-01 (demo reference)',
     scope: ['Tally by hatch', 'Damaged / short-landed record'], requiredEquipment: ['tablet'],
@@ -202,7 +186,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'PNI', name: 'P&I / Pre-purchase Condition Survey', shortName: 'P&I / pre-purchase', segment: 'Other', vesselType: 'All ships',
-    portfolio: 'review', npvIdrBn: -0.9, revenue2025IdrBn: 0.07, som2030IdrBn: 3.14, gap2030IdrBn: 3.07,
     pricingUnit: 'per_survey', labRequired: false, module: 'generic',
     description: 'Condition survey for P&I entry or vessel purchase.', sopRef: 'SOP-MO-PNI-01 (demo reference)',
     scope: ['Hull & machinery condition', 'Certificates check', 'Photo report'], requiredEquipment: ['tablet', 'ut_gauge'],
@@ -210,7 +193,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'LNG', name: 'Custody Transfer – Quantity & Quality LNG', shortName: 'LNG Custody', segment: 'LPG & LNG', vesselType: 'LNG carrier',
-    portfolio: 'review', npvIdrBn: -1.9, revenue2025IdrBn: 4.69, som2030IdrBn: 6.13, gap2030IdrBn: 1.43,
     pricingUnit: 'per_transfer', labRequired: false, module: 'generic',
     description: 'LNG custody transfer measurement.', sopRef: 'SOP-MO-LNG-01 (demo reference)',
     scope: ['Opening / closing CTMS', 'Gas sampling', 'Energy calculation'], requiredEquipment: ['tablet', 'gas_detector'],
@@ -220,7 +202,6 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
 
 export const SERVICES: Service[] = SERVICES_RAW.map((s) => ({ ...s, id: s.code }));
 
-export const VIABLE_CODES: ServiceCode[] = SERVICES.filter((s) => s.portfolio === 'viable').map((s) => s.code);
 
 export function buildTariffs(now: number): Tariff[] {
   const from = iso(now - 160 * DAY);

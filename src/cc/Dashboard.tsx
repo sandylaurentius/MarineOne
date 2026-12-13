@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertTriangle, Award, BadgeCheck, Briefcase, CircleDollarSign, FlaskConical, LifeBuoy, MessageSquareWarning, PlugZap, Receipt, Ship, Siren, Target, Users } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Briefcase, CircleDollarSign, FlaskConical, MessageSquareWarning, PlugZap, Receipt, Ship, Siren, Users } from 'lucide-react';
 import { useDb, useLocalState, useNow } from '@/ui/hooks';
-import { Badge, Callout, Card, PageHeader, SimTag, Stat, StatusBadge } from '@/ui/kit';
+import { Callout, Card, PageHeader, SimTag, Stat, StatusBadge } from '@/ui/kit';
 import { computeKpis, FLP_TARGETS, monthlySeries, revenueBy, type KpiFilter } from '@/api/kpi';
 import { dispatchSlaLeft } from '@/api/jobs';
 import { DAY, nowMs, startOfDayWib, wibParts, wibToMs } from '@/lib/clock';
@@ -70,7 +70,6 @@ export function FilterRow({ value, onChange }: { value: DashFilter; onChange: (v
 }
 
 const pctFmt = (v: number) => `${Math.round(v)}%`;
-const bnFmt = (v: number) => `${fmtNum(v)} bn`;
 
 export default function Dashboard() {
   const db = useDb();
@@ -111,7 +110,7 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader eyebrow="A1 · Executive Dashboard" title="Executive Dashboard" subtitle="Marine One operating performance computed from the demo records, shown next to the FLP 2026 strategic targets – the two are never mixed." />
+      <PageHeader eyebrow="A1 · Executive Dashboard" title="Executive Dashboard" subtitle="Marine One operating performance computed from the demo records." />
 
       <FilterRow value={flt} onChange={setFlt} />
 
@@ -200,59 +199,6 @@ export default function Dashboard() {
         </ChartCard>
         <ChartCard title="Revenue by branch" subtitle={`Invoiced, ${periodLabel} · click a branch to filter`} table={{ columns: ['Branch', 'Revenue (IDR)'], rows: brRows.map((r) => [r.label, fmtNum(r.value)]) }}>
           <RankedBars rows={brRows} fmt={fmtIDRCompact} onSelect={(key) => setFlt({ ...flt, branchId: key })} />
-        </ChartCard>
-      </div>
-
-      {/* ---------------- FLP strategic targets ---------------- */}
-      <div className="mb-2 flex flex-wrap items-center gap-2">
-        <h2 className="section-title">FLP 2026 strategic targets</h2>
-        <Badge tone="navy">
-          <Target className="h-3 w-3" /> Targets – not computed from demo data
-        </Badge>
-      </div>
-      <p className="mb-3 text-xs text-ink-muted">Source: {FLP_TARGETS.source}. These figures are planning estimates; they need validation before external use.</p>
-      <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <ChartCard
-          title="Marine survey revenue path"
-          subtitle="IDR billion · 2025 actual baseline → 2030 SOM target"
-          table={{ columns: ['Year', 'Revenue (IDR bn)', 'Note'], rows: FLP_TARGETS.revenuePath.map((r) => [String(r.year), fmtNum(r.value), r.label ?? 'Target path']) }}
-          footnote={`Revenue gap to close by 2030: IDR ${FLP_TARGETS.gapIdrBn} bn (FLP presentation).`}
-        >
-          <ColumnChart data={FLP_TARGETS.revenuePath.map((r) => ({ ...r, yearLabel: String(r.year) }))} x="yearLabel" y="value" name="Revenue (IDR bn)" fmt={bnFmt} axisFmt={(v) => fmtNum(v)} labelKeys={['2025', '2030']} color="#102E50" />
-        </ChartCard>
-        <div className="grid grid-cols-2 gap-3">
-          <Stat label="Portfolio NPV" value={`IDR ${FLP_TARGETS.portfolio.npvIdrBn} bn`} sub="Viable service portfolio" icon={<Award />} />
-          <Stat label="Portfolio IRR" value={`${FLP_TARGETS.portfolio.irrPct}%`} sub={`Payback ${FLP_TARGETS.portfolio.payback}`} icon={<Target />} />
-          <Stat label="Peak funding" value={`IDR ${FLP_TARGETS.portfolio.peakFundingIdrBn} bn`} sub="Investment requirement" icon={<CircleDollarSign />} />
-          <Stat label="EBITDA margin 2030" value={`${FLP_TARGETS.ebitdaMargin[FLP_TARGETS.ebitdaMargin.length - 1].value}%`} sub={`From ${FLP_TARGETS.ebitdaMargin[0].value}% in ${FLP_TARGETS.ebitdaMargin[0].year}`} icon={<LifeBuoy />} />
-          <Card title="2027 process targets" className="col-span-2">
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-              <li className="flex justify-between gap-2"><span className="text-ink-soft">Jobs tracked on portal</span><b className="num">{FLP_TARGETS.process2027.jobsTrackedOnPortal}%</b></li>
-              <li className="flex justify-between gap-2"><span className="text-ink-soft">Invoices on schedule</span><b className="num">{FLP_TARGETS.process2027.invoicesOnSchedule}%</b></li>
-              <li className="flex justify-between gap-2"><span className="text-ink-soft">Complaints within SLA</span><b className="num">{FLP_TARGETS.process2027.complaintsWithinSla}%</b></li>
-              <li className="flex justify-between gap-2"><span className="text-ink-soft">Quotations ≤ 2 days</span><b className="num">{FLP_TARGETS.process2027.quotationsWithin2Days}%</b></li>
-              <li className="flex justify-between gap-2"><span className="text-ink-soft">Customer satisfaction</span><b className="num">{FLP_TARGETS.process2027.csi.toFixed(1)}</b></li>
-              <li className="flex justify-between gap-2"><span className="text-ink-soft">Customer retention</span><b className="num">{FLP_TARGETS.process2027.retention.toFixed(1)}%</b></li>
-            </ul>
-          </Card>
-        </div>
-      </div>
-      <div className="mb-6 grid gap-4 lg:grid-cols-3">
-        <ChartCard title="Complaint areas (baseline)" subtitle="Share of complaints in the SUCOFINDO customer survey" table={{ columns: ['Area', '%'], rows: FLP_TARGETS.complaintAreas.map((a) => [a.area, `${a.pct}%`]) }}>
-          <RankedBars rows={FLP_TARGETS.complaintAreas.map((a) => ({ key: a.area, label: a.area, value: a.pct }))} fmt={(v) => `${v}%`} color="#102E50" />
-        </ChartCard>
-        <ChartCard title="Priority port ecosystems" subtitle="Export value, USD billion (share of national exports)" table={{ columns: ['Ecosystem', 'Export (USD bn)', 'Share'], rows: FLP_TARGETS.ecosystems.map((e) => [e.name, e.exportUsdBn, `${e.share}%`]) }}>
-          <RankedBars rows={FLP_TARGETS.ecosystems.map((e) => ({ key: e.name, label: `${e.name} (${e.share}%)`, value: e.exportUsdBn }))} fmt={(v) => `USD ${v} bn`} color="#102E50" />
-        </ChartCard>
-        <ChartCard title="Viable services – revenue gap to 2030" subtitle="IDR billion, SOM 2030 minus 2025 revenue" table={{ columns: ['Service', '2025', 'SOM 2030', 'Gap'], rows: Object.values(db.services).filter((s) => s.portfolio === 'viable').map((s) => [s.shortName, s.revenue2025IdrBn, s.som2030IdrBn, s.gap2030IdrBn]) }}>
-          <RankedBars
-            rows={Object.values(db.services)
-              .filter((s) => s.portfolio === 'viable')
-              .sort((a, b) => b.gap2030IdrBn - a.gap2030IdrBn)
-              .map((s) => ({ key: s.code, label: s.shortName, value: s.gap2030IdrBn, hint: `${s.shortName}: ${s.revenue2025IdrBn} → ${s.som2030IdrBn} bn` }))}
-            fmt={(v) => `${fmtNum(v, 1)} bn`}
-            color="#102E50"
-          />
         </ChartCard>
       </div>
 

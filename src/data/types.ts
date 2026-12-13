@@ -128,12 +128,6 @@ export interface Service {
   shortName: string;
   segment: 'Container' | 'Coal & Mineral' | 'Draft Survey' | 'LPG & LNG' | 'Liquid Bulk' | 'Other';
   vesselType: string;
-  portfolio: 'viable' | 'review';
-  quadrant?: 'Proven, large gap' | 'Unproven, large gap' | 'Unproven, small gap';
-  npvIdrBn: number;
-  revenue2025IdrBn: number;
-  som2030IdrBn: number;
-  gap2030IdrBn: number;
   pricingUnit: PricingUnit;
   labRequired: boolean;
   module: ServiceModule;
