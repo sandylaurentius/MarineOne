@@ -224,12 +224,12 @@ function releaseAssignment(tx: Tx, job: Job, status: Assignment['status']) {
 
 export interface SurveyorOption {
   user: User;
-  score: number;
   eligible: boolean;
   blocks: string[];
   warnings: string[];
   reasons: string[];
-  distanceKm: number;
+  /** Straight-line distance from the surveyor's home base to the site; null when either position is unknown. */
+  distanceKm: number | null;
   workload: number;
   activeJobs: Job[];
 }
@@ -265,14 +265,21 @@ export function dispatchOptions(db: ServerDB, jobId: string): SurveyorOption[] {
     if (u.shift?.startsWith('Night')) warnings.push('Night shift roster');
     const active = surveyorWorkload(db, u.id).filter((j) => j.id !== jobId);
     if (active.length >= 3) warnings.push(`High workload (${active.length} active jobs)`);
-    const distanceKm = u.homeBase && loc ? haversineM(u.homeBase, loc) / 1000 : 999;
-    if (distanceKm > 150) warnings.push(`Based ${Math.round(distanceKm)} km away – travel required`);
+    const distanceKm = u.homeBase && loc ? haversineM(u.homeBase, loc) / 1000 : null;
+    if (distanceKm !== null && distanceKm > 150) warnings.push(`Based ${Math.round(distanceKm)} km away – travel required`);
     if (u.branchId === job.branchId) reasons.push('Same branch');
     if (active.length === 0) reasons.push('Available now (no active field job)');
-    const score = Math.round(100 - Math.min(40, distanceKm * 0.4) - active.length * 12 + (u.yearsExperience ?? 0) * 0.6 + (u.branchId === job.branchId ? 10 : 0) - (u.availability === 'off_shift' ? 15 : 0) - (u.shift?.startsWith('Night') ? 5 : 0));
-    out.push({ user: u, score, eligible: blocks.length === 0, blocks, warnings, reasons, distanceKm, workload: active.length, activeJobs: active });
+    out.push({ user: u, eligible: blocks.length === 0, blocks, warnings, reasons, distanceKm, workload: active.length, activeJobs: active });
   }
-  return out.sort((a, b) => Number(b.eligible) - Number(a.eligible) || b.score - a.score);
+  // No weighted score: a fixed order whose every key is shown on the candidate row.
+  return out.sort(
+    (a, b) =>
+      Number(b.eligible) - Number(a.eligible) ||
+      Number(a.warnings.length > 0) - Number(b.warnings.length > 0) ||
+      a.workload - b.workload ||
+      (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity) ||
+      a.user.name.localeCompare(b.user.name),
+  );
 }
 
 export interface EquipmentOption {

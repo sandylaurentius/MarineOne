@@ -254,10 +254,12 @@ interface SurveyorSpec {
   shift?: User['shift'];
   certExpiryDays?: number;
   persona?: string;
+  /** Explicit home base; otherwise a small offset from the branch office. */
+  base?: { lat: number; lng: number };
 }
 
 const SURVEYORS: SurveyorSpec[] = [
-  { id: 'u-sv-budi', name: 'Budi Santoso', branchId: 'BR-JKT', comps: ['CTR', 'STF', 'LASH', 'HIRE', 'PRELOAD'], years: 8, persona: 'Container surveyor · Tanjung Priok' },
+  { id: 'u-sv-budi', name: 'Budi Santoso', branchId: 'BR-JKT', comps: ['CTR', 'STF', 'LASH', 'HIRE', 'PRELOAD'], years: 8, persona: 'Container surveyor · Tanjung Priok', base: { lat: -6.1085, lng: 106.8905 } },
   { id: 'u-sv-agus', name: 'Agus Prasetyo', branchId: 'BR-BJM', comps: ['DRAFT', 'COAL', 'HOLD', 'PRELOAD'], years: 12, persona: 'Draft & coal surveyor · Banjarmasin' },
   { id: 'u-sv-rizky', name: 'Rizky Maulana', branchId: 'BR-JKT', comps: ['CTR', 'STF'], years: 4 },
   { id: 'u-sv-nur', name: 'Nur Aisyah', branchId: 'BR-JKT', comps: ['CTR', 'STF', 'LASH'], years: 5 },
@@ -322,7 +324,7 @@ export function buildUsers(now: number): User[] {
       certifications,
       availability: s.availability ?? 'on_duty',
       shift: s.shift ?? 'Day (07–19)',
-      homeBase: { lat: branch.lat + ((s.years % 3) - 1) * 0.01, lng: branch.lng + ((s.years % 4) - 1.5) * 0.01 },
+      homeBase: s.base ?? { lat: branch.lat + ((s.years % 3) - 1) * 0.01, lng: branch.lng + ((s.years % 4) - 1.5) * 0.01 },
       emergencyContact: `Coordinator ${branch.headName} · +62 811-100-01${String(BRANCHES.indexOf(branch) + 1).padStart(2, '0')}`,
       yearsExperience: s.years,
       persona: s.persona,

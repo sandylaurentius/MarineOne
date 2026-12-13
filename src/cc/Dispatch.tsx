@@ -166,7 +166,7 @@ function AssignPanel({ job }: { job: Job }) {
 
       <Card
         title="1. Select surveyor"
-        subtitle="Ranked by distance, workload, experience and branch. Blocked candidates cannot be assigned."
+        subtitle="Sorted: eligible → no warnings → fewest active jobs → nearest. Blocked candidates cannot be assigned."
         actions={<Segmented size="sm" value={showBlocked ? 'all' : 'eligible'} onChange={(v) => setShowBlocked(v === 'all')} options={[{ key: 'eligible', label: 'Eligible' }, { key: 'all', label: 'All' }]} />}
         pad={false}
       >
@@ -190,7 +190,7 @@ function AssignPanel({ job }: { job: Job }) {
                   </div>
                   <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-ink-muted">
                     <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3 w-3" /> {o.distanceKm > 900 ? '—' : `${fmtNum(o.distanceKm, o.distanceKm < 10 ? 1 : 0)} km`}
+                      <MapPin className="h-3 w-3" /> {o.distanceKm === null ? '—' : `${fmtNum(o.distanceKm, o.distanceKm < 10 ? 1 : 0)} km`}
                     </span>
                     <span>{o.workload} active job(s)</span>
                     <span>Competencies: {o.user.competencies?.join(', ')}</span>
@@ -206,10 +206,6 @@ function AssignPanel({ job }: { job: Job }) {
                     </p>
                   ))}
                   {o.eligible && o.reasons.length > 0 && <p className="mt-0.5 text-2xs text-teal-700">{o.reasons.join(' · ')}</p>}
-                </div>
-                <div className="text-right">
-                  <p className="num font-heading text-base font-semibold text-navy">{o.score}</p>
-                  <p className="text-2xs text-ink-muted">score</p>
                 </div>
               </label>
             );
