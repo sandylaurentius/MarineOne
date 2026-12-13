@@ -56,7 +56,7 @@ The preview serves the build at http://localhost:4173. On first load the app see
 | A3 Order Hub | `orders` | Create, edit, confirm and cancel orders. Pricing uses tiered tariffs per box (containers), per tonne (coal) or per survey, with a minimum charge and contract discount. Confirming issues the Job ID, a digital work order and the eProject sync. |
 | A4 Vessel intelligence | `vessels` | Particulars, AIS status, survey history and the ship's constant trend. |
 | A5 Dispatch | `dispatch` | Candidates without the competency, with an expired certification or on leave are blocked. The list is sorted eligible first, then no warnings, fewest active jobs and nearest (straight-line distance from home base); there is no weighted score. Calibrated equipment is allocated in the same step, against a 2-hour SLA countdown. The assignment appears on the surveyor's DEV app immediately. |
-| A6 Survey operations | `operations` | Live check-in, checklist, EIR, damage and evidence as DEV syncs. Also: an SOS desk, the device fleet and a LS/LHV export monitor. |
+| A6 Survey operations | `operations` | Live check-in, checklist, EIR, damage and evidence as DEV syncs. Also: an SOS desk, the device fleet and an LS/LHV/ROI export monitor. The ROI (Report of Inspection) is signed in wet ink, not electronically: operations prints it, ticks each party's signature, uploads the scan and confirms. |
 | A7 Laboratory / SIMLAB | `lab` | Receive, prepare, test, enter results, verify, issue the COA. For coal, the laboratory quality is combined with the draft-survey quantity under the same Job ID. |
 | A8 QA/QC | `qa` | Approval is blocked while mandatory evidence is incomplete. Approving issues the e-Certificate with QR verification; a revision can be requested instead. |
 | A9 Billing / ERP Pranata | `billing` | An invoice is generated automatically when a job closes (target ≤ 1 day), with a virtual account (demo), e-Faktur reference, payment recording and reminders. |
@@ -138,10 +138,11 @@ The job is for MV Borneo Pride at Taboneo anchorage, B/L 50,250 MT. The initial 
 2. Add the final stage; deductibles are copied from the previous stage.
 3. Read the drafts with the AI assistant (simulated), then verify them manually.
 4. Review the calculation steps (trim and density corrections, constant vs. vessel history, B/L difference), complete the coal sampling form, and submit.
-5. The sample is registered in SIMLAB (simulated).
-6. Laboratory: receive, prepare, test and enter the results. GCV (gar) is calculated from adb. Verify, then issue the COA.
-7. QA/QC approves quantity and quality. The certificate is issued and the LS goes to INATRADE (simulated).
-8. The dashboard and vessel history reflect the completed job.
+5. The sample is registered in SIMLAB (simulated), and the ROI (Report of Inspection) becomes ready to print.
+6. As Yusuf (operations, Banjarmasin), open Survey Operations → Export documents → ROI. Print it for signing, tick each party's wet-ink signature, upload the scan of the signed copy and confirm. There is no electronic signature (TTE) on the ROI.
+7. Laboratory: receive, prepare, test and enter the results. GCV (gar) is calculated from adb. Verify, then issue the COA.
+8. QA/QC approves quantity and quality. The certificate is issued and the LS goes to INATRADE (simulated).
+9. The dashboard and vessel history reflect the completed job.
 
 ### 3. Other things worth showing
 
@@ -167,7 +168,7 @@ The seeded data is deterministic. Job IDs, invoices, payments and laboratory res
 - **Persistence:** the store (zustand) is saved to IndexedDB (`marine-one-demo`).
 - **Cross-tab sync:** changes are broadcast to other tabs with `BroadcastChannel`. You can open CC, SIM and DEV in separate windows and see updates appear live. One "leader" tab runs the simulated AIS feed and the SLA monitor.
 - **DEV device model:** each surveyor device keeps its own work orders, drafts, evidence and upload queue. Offline mode and poor connectivity can be simulated, and the queue replays in order with SOS first.
-- **Documents:** PDFs (work order, field report, EIR, draft survey report, COA, certificate, invoice, LS/LHV export documents) are generated in the browser with jsPDF. Each carries the SUCOFINDO logo, Job ID, document number, QR verification code and the demo watermark.
+- **Documents:** PDFs (work order, field report, EIR, draft survey report, COA, certificate, invoice, LS/LHV/ROI export documents) are generated in the browser with jsPDF. Each carries the SUCOFINDO logo, Job ID, document number and the demo watermark; the electronically approved ones also carry a QR verification code. The ROI is a form for wet-ink signatures (one box per party, with a stamp area) and has no electronic approval line and no QR code.
 - **Map:** an offline GeoJSON (`src/data/geo/region.json`) drawn with d3-geo and d3-zoom, so no tile service is needed.
 
 ```
@@ -204,6 +205,7 @@ tests/e2e/    browser checks (Playwright scripts)
 - **ISO 6346:** container numbers are checked for format only; the check digit is not validated. The featured container DEMU 123456-7 would fail a check-digit test (the computed digit is 0).
 - **Same-officer laboratory verification** is allowed for convenience, and the COA says so. Production should enforce four-eyes verification.
 - **Portal share** counts orders submitted through SIM. It does not measure how many jobs customers actually track on the portal, and no target is set for it.
+- **ROI signatures are recorded, not verified.** Marine One stores which wet-ink signatures operations ticked and the uploaded scan; it cannot check that a handwritten signature is genuine. The default list of signing parties (surveyor, master, shipper, buyer) is an assumption and can be edited per ROI. Scans over 1.5 MB keep only their file name in demo mode.
 - **PDF fonts:** the PDFs use the standard PDF fonts, so characters outside Western European Latin (e.g. Δ, Σ) are written out ("Delta", "Sum").
 - **Browser coverage:** tested only in Chromium, at 1440×900, 1024×768 and 390×844. Safari, Firefox and physical devices have not been tested.
 

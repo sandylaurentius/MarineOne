@@ -211,7 +211,7 @@ export function buildTariffs(now: number): Tariff[] {
   return [
     t('CTR', 'Container condition survey – volume tiers', 'box', [{ min: 1, max: 50, price: 350_000 }, { min: 51, max: 200, price: 300_000 }, { min: 201, price: 260_000 }], 1_500_000, 'Tier price applies to all boxes in the order. Illustrative demo tariff.'),
     t('STF', 'Stuffing / unstuffing supervision – volume tiers', 'box', [{ min: 1, max: 20, price: 650_000 }, { min: 21, max: 100, price: 575_000 }, { min: 101, price: 500_000 }], 1_950_000, 'Illustrative demo tariff.'),
-    t('COAL', 'Coal sampling & analysis – tonnage tiers', 'MT', [{ min: 0, max: 30_000, price: 2_100 }, { min: 30_001, max: 60_000, price: 1_950 }, { min: 60_001, price: 1_850 }], 25_000_000, 'Includes sampling, supervision, lab tests, LHV & LS. Illustrative demo tariff.'),
+    t('COAL', 'Coal sampling & analysis – tonnage tiers', 'MT', [{ min: 0, max: 30_000, price: 2_100 }, { min: 30_001, max: 60_000, price: 1_950 }, { min: 60_001, price: 1_850 }], 25_000_000, 'Includes sampling, supervision, lab tests, LHV, LS & ROI. Illustrative demo tariff.'),
     t('DRAFT', 'Draft survey (initial + final)', 'survey', [{ min: 1, price: 12_500_000 }], undefined, 'Illustrative demo tariff.'),
     t('LPG', 'LPG custody transfer', 'transfer', [{ min: 1, price: 18_000_000 }], undefined, 'Illustrative demo tariff.'),
     t('BUNKER', 'Bunker survey', 'survey', [{ min: 1, price: 9_500_000 }], undefined, 'Illustrative demo tariff.'),

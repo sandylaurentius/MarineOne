@@ -22,7 +22,7 @@ export const fmtVaNumber = (customerId: string, invoiceSeq: number) => {
 };
 export const fmtEFaktur = (year: number, seq: number) => `010.000-${String(year).slice(2)}.${pad(40_000_000 + seq * 13, 8)}`;
 export const fmtErpRef = (year: number, seq: number) => `PRN-AR-${year}-${pad(seq, 6)}`;
-export const fmtLsNo = (type: 'LS' | 'LHV', branchCode: string, year: number, seq: number) => `${type}/${branchCode}/${year}/${pad(seq, 4)}`;
+export const fmtLsNo = (type: 'LS' | 'LHV' | 'ROI', branchCode: string, year: number, seq: number) => `${type}/${branchCode}/${year}/${pad(seq, 4)}`;
 
 let counter = 0;
 export function uid(prefix: string) {

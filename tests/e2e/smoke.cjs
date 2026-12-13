@@ -9,7 +9,7 @@ const routes = [
   ['cc', 'u-exec-01', '#/cc/dashboard'], ['cc', 'u-exec-01', '#/cc/map'], ['cc', 'u-ops-01', '#/cc/orders'],
   ['cc', 'u-ops-01', '#/cc/orders/new'], ['cc', 'u-ops-01', '#/cc/orders/MO-2027-000128'], ['cc', 'u-ops-01', '#/cc/vessels'],
   ['cc', 'u-ops-01', '#/cc/vessels/v-bpride'], ['cc', 'u-ops-01', '#/cc/dispatch'], ['cc', 'u-ops-01', '#/cc/operations'],
-  ['cc', 'u-ops-01', '#/cc/operations?tab=sos'], ['cc', 'u-ops-01', '#/cc/operations?tab=export'], ['cc', 'u-ops-01', '#/cc/operations?tab=devices'],
+  ['cc', 'u-ops-01', '#/cc/operations?tab=sos'], ['cc', 'u-ops-01', '#/cc/operations?tab=export'], ['cc', 'u-ops-03', '#/cc/operations?tab=export&roi=ROI-MO-2027-000112'], ['cc', 'u-ops-03', '#/cc/operations?tab=export&roi=ROI-MO-2027-000093'], ['cc', 'u-ops-01', '#/cc/operations?tab=devices'],
   ['cc', 'u-ops-01', '#/cc/operations/MO-2027-000126'], ['cc', 'u-lab-01', '#/cc/lab'], ['cc', 'u-qa-01', '#/cc/qa'],
   ['cc', 'u-qa-01', '#/cc/qa/MO-2027-000117'], ['cc', 'u-fin-01', '#/cc/billing'], ['cc', 'u-exec-01', '#/cc/excellence'],
   ['cc', 'u-ops-01', '#/cc/complaints'], ['cc', 'u-ops-01', '#/cc/integrations'], ['cc', 'u-ops-01', '#/cc/settings'],

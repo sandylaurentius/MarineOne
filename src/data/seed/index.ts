@@ -44,6 +44,7 @@ import { describeLocation } from '@/lib/container';
 import { BRANCHES, buildEquipment, buildTariffs, buildUsers, buildVessels, CUSTOMERS, LOCATIONS, ROLES, SERVICES } from './reference';
 import { Rng } from './rng';
 import { quote } from '@/api/pricing';
+import { defaultRoiSignatories } from '@/api/roi';
 import { illustrationDataUrl, type IllustrationSpec } from './images';
 import { checklistItemsFor } from '../checklist';
 import { FORM_SCHEMAS, LPG_TANKS, lpgKey } from '../forms';
@@ -390,6 +391,31 @@ export function generateSeed(mode: DbMeta['demoMode'] = 'presubmitted'): ServerD
     const ops = opsFor(p.branchId);
     const qa = qaFor(p.branchId);
     const sv = p.surveyorId ? userById[p.surveyorId] : undefined;
+    /** Report of Inspection – wet-ink signatures, no TTE. Deterministic: no rng draws. */
+    const seedRoi = (jobId: string, branchCode: string, n: number, status: 'pending' | 'draft' | 'printed' | 'signed'): ExportDoc => {
+      const t0 = t.fieldSubmitted ?? p.createdAt;
+      const parties = defaultRoiSignatories({ surveyorName: sv?.name, vesselName: vessel.name, customerName: customer.name });
+      const printedAt = t0 + 40 * MIN;
+      const signedUpTo = status === 'signed' ? parties.length : status === 'printed' ? parties.length - 1 : 0;
+      const doc: ExportDoc = {
+        id: `ROI-${jobId}`,
+        jobId,
+        type: 'ROI',
+        docNo: fmtLsNo('ROI', branchCode, 2027, n),
+        status,
+        createdAt: iso(t0),
+        quantityMt: p.tonnage,
+        signatories: parties.map((x, i) => (i < signedUpTo ? { ...x, receivedAt: iso(printedAt + (i + 1) * 25 * MIN) } : x)),
+        printedAt: status === 'printed' || status === 'signed' ? iso(printedAt) : undefined,
+      };
+      if (status === 'signed') {
+        const at = printedAt + (parties.length + 1) * 25 * MIN;
+        doc.signedCopy = { id: `ATT-ROI-${jobId}`, name: `${jobId}_ROI_signed.pdf`, sizeKb: 860 + (Number(jobId.slice(-3)) % 7) * 45, type: 'application/pdf', uploadedAt: iso(at), uploadedBy: ops.id };
+        doc.signedAt = iso(at + 10 * MIN);
+        doc.signedConfirmedBy = ops.id;
+      }
+      return doc;
+    };
     const t = p.times;
     const labRequired = services.some((s) => s.labRequired);
     const creator = p.createdBy ? userById[p.createdBy] : p.source === 'sim_portal' ? users.find((u) => u.customerId === p.customerId) ?? ops : ops;
@@ -520,10 +546,12 @@ export function generateSeed(mode: DbMeta['demoMode'] = 'presubmitted'): ServerD
       job.summary = { findings: (db.inspections[jobId]?.findings ?? '').slice(0, 140), evidenceCount: evCount, result: resultFor(p.services), sameShiftEvidence: p.sameShift };
       // LS for coal export
       if (p.services.includes('COAL') && p.branchId !== 'BR-BHD') {
+        put('exportDocs', seedRoi(jobId, branch.code, 900 + seq.job, 'signed'));
         const ls: ExportDoc = { id: `LS-${jobId}`, jobId, type: 'LS', docNo: fmtLsNo('LS', branch.code, 2027, seq.cert), status: p.status === 'closed' ? 'issued' : 'submitted', createdAt: iso(t.certified), submittedAt: iso(t.certified + 30 * MIN), issuedAt: p.status === 'closed' ? iso(t.certified + 2 * HOUR) : undefined, inatradeRef: `INATRADE-LS-27-${String(seq.cert * 13).padStart(6, '0')} (sim.)`, quantityMt: p.tonnage, qualitySummary: 'GCV, TM, ash and TS per COA' };
         put('exportDocs', ls);
       }
     } else if (p.services.includes('COAL') && p.branchId !== 'BR-BHD' && p.status !== 'cancelled') {
+      put('exportDocs', seedRoi(jobId, branch.code, 900 + seq.job, !t.fieldSubmitted ? 'pending' : p.status === 'lab_testing' ? 'draft' : 'printed'));
       put('exportDocs', { id: `LS-${jobId}`, jobId, type: 'LS', docNo: fmtLsNo('LS', branch.code, 2027, 900 + seq.job), status: p.status === 'qa_review' ? 'draft' : 'pending', createdAt: iso(p.createdAt), quantityMt: p.tonnage });
       put('exportDocs', { id: `LHV-${jobId}`, jobId, type: 'LHV', docNo: fmtLsNo('LHV', branch.code, 2027, 900 + seq.job), status: t.labCompleted ? 'issued' : p.status === 'in_progress' ? 'draft' : 'pending', createdAt: iso(p.createdAt), issuedAt: t.labCompleted ? iso(t.labCompleted + HOUR) : undefined, quantityMt: p.tonnage });
     }

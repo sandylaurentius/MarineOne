@@ -13,6 +13,7 @@ import { bunkerQuantity, lpgQuantity } from '@/data/forms';
 import { summarizeSurvey } from '@/lib/draftSurvey';
 import { ApiError, assert, integrate, logAct, notifyTx, type Actor, requirePerm } from './core';
 import { evaluateJob } from './validation';
+import { openRoiTx } from './roi';
 
 function surveyorActor(tx: Tx, surveyorId: string): Actor {
   const u = tx.must('users', surveyorId);
@@ -216,11 +217,14 @@ export function serverSubmitJob(surveyorId: string, jobId: string, draft: Inspec
         notifyTx(tx, { title: `Sample in transit – ${jobId}`, body: `${sample.sampleNo} to ${sample.lab}.`, level: 'info', roles: ['lab'], jobId, link: '/cc/lab' });
       }
       if (!done) next = 'lab_testing';
-      // LHV/LS tracking
-      const ls = tx.get('exportDocs', `LS-${jobId}`);
-      if (!ls && job.branchId !== 'BR-BHD') {
-        const b = tx.must('branches', job.branchId);
-        tx.put('exportDocs', { id: `LS-${jobId}`, jobId, type: 'LS', docNo: fmtLsNo('LS', b.code, wibParts(nowMs()).year, 500 + Number(jobId.slice(-4))), status: 'pending', createdAt: at, quantityMt: job.cargo.quantity });
+      // Export documents: LS (electronic, INATRADE – simulated) and ROI (printed, wet-ink signatures – no TTE)
+      if (job.branchId !== 'BR-BHD') {
+        const ls = tx.get('exportDocs', `LS-${jobId}`);
+        if (!ls) {
+          const b = tx.must('branches', job.branchId);
+          tx.put('exportDocs', { id: `LS-${jobId}`, jobId, type: 'LS', docNo: fmtLsNo('LS', b.code, wibParts(nowMs()).year, 500 + Number(jobId.slice(-4))), status: 'pending', createdAt: at, quantityMt: job.cargo.quantity });
+        }
+        openRoiTx(tx, job, at);
       }
     }
     for (const eid of job.equipmentIds) {

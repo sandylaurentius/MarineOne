@@ -5,6 +5,7 @@ import { DOC_LABEL, downloadDoc, previewDoc, type DocKind } from '@/pdf';
 import { fmtDateTime } from '@/lib/format';
 import { Modal } from './Modal';
 import { Badge } from './kit';
+import { roiStatusLabel } from '@/api/roi';
 
 export interface DocEntry {
   kind: DocKind;
@@ -12,6 +13,8 @@ export interface DocEntry {
   number: string;
   at?: string;
   status: 'approved' | 'draft' | 'issued' | 'pending';
+  /** Overrides the status badge text (e.g. the ROI's wet-signature progress). */
+  label?: string;
   invoiceId?: string;
 }
 
@@ -49,7 +52,20 @@ export function jobDocuments(db: ServerDB, job: Job, opts: { customer?: boolean 
       invoiceId: inv.id,
     });
   if (!opts.customer) {
-    for (const d of Object.values(db.exportDocs).filter((x) => x.jobId === job.id))
+    for (const d of Object.values(db.exportDocs).filter((x) => x.jobId === job.id)) {
+      if (d.type === 'ROI') {
+        // Printable only once field data exists; its badge follows the wet-signature progress (no TTE).
+        if (d.status === 'pending') continue;
+        out.push({
+          kind: 'roi',
+          title: DOC_LABEL.roi,
+          number: d.docNo,
+          at: d.signedAt ?? d.printedAt ?? d.createdAt,
+          status: d.status === 'signed' ? 'issued' : 'draft',
+          label: roiStatusLabel(d),
+        });
+        continue;
+      }
       out.push({
         kind: d.type === 'LS' ? 'ls' : 'lhv',
         title: DOC_LABEL[d.type === 'LS' ? 'ls' : 'lhv'],
@@ -57,8 +73,9 @@ export function jobDocuments(db: ServerDB, job: Job, opts: { customer?: boolean 
         at: d.issuedAt ?? d.submittedAt ?? d.createdAt,
         status: d.status === 'issued' || d.status === 'submitted' ? 'issued' : 'pending',
       });
+    }
   }
-  const order: DocKind[] = ['work_order', 'eir', 'inspection', 'draft_survey', 'coa', 'certificate', 'invoice', 'ls', 'lhv'];
+  const order: DocKind[] = ['work_order', 'eir', 'inspection', 'draft_survey', 'coa', 'certificate', 'invoice', 'ls', 'lhv', 'roi'];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
@@ -90,7 +107,7 @@ export function DocRow({ d, jobId }: { d: DocEntry; jobId: string }) {
         </p>
       </div>
       <div className="ml-auto flex items-center gap-2">
-        <Badge tone={d.status === 'approved' || d.status === 'issued' ? 'teal' : d.status === 'draft' ? 'amber' : 'gray'}>{d.status === 'draft' ? 'Pending QA/QC' : d.status}</Badge>
+        <Badge tone={d.status === 'approved' || d.status === 'issued' ? 'teal' : d.status === 'draft' ? 'amber' : 'gray'}>{d.label ?? (d.status === 'draft' ? 'Pending QA/QC' : d.status)}</Badge>
         <div className="flex gap-1">
           <button
             className="btn btn-secondary btn-sm"

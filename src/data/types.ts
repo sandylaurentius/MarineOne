@@ -719,18 +719,40 @@ export interface VesselRecord {
   reportNo?: string;
 }
 
+/** A party whose wet-ink signature a Report of Inspection needs. */
+export interface RoiSignatory {
+  role: string;
+  organisation?: string;
+  /** Pre-printed name; left blank when the person signs and writes their name by hand. */
+  name?: string;
+  /** When operations recorded that this party's wet signature is on the signed copy. */
+  receivedAt?: ISO;
+}
+
+/**
+ * LS / LHV (electronic, INATRADE – simulated) and ROI (Report of Inspection).
+ * The ROI is never signed electronically (no TTE): it is printed, signed in wet ink by every
+ * party, and the scan of the signed copy is uploaded.
+ * Status flow – LS/LHV: pending → draft → submitted → issued; ROI: pending → draft → printed → signed.
+ */
 export interface ExportDoc {
   id: ID;
   jobId: ID;
-  type: 'LHV' | 'LS';
+  type: 'LHV' | 'LS' | 'ROI';
   docNo: string;
-  status: 'pending' | 'draft' | 'submitted' | 'issued';
+  status: 'pending' | 'draft' | 'submitted' | 'issued' | 'printed' | 'signed';
   createdAt: ISO;
   submittedAt?: ISO;
   issuedAt?: ISO;
   inatradeRef?: string;
   quantityMt?: number;
   qualitySummary?: string;
+  /** ROI only. */
+  signatories?: RoiSignatory[];
+  printedAt?: ISO;
+  signedCopy?: Attachment;
+  signedAt?: ISO;
+  signedConfirmedBy?: ID;
 }
 
 export interface DeviceHeartbeat {

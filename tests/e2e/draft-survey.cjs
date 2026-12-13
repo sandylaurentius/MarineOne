@@ -2,6 +2,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
 const BASE = process.env.BASE || 'http://localhost:4173/';
 const JID = 'MO-2027-000126';
@@ -231,10 +232,38 @@ async function expectDownload(page, trigger, label) {
       await shot(cc, '10-cc-docs');
     });
 
-    await step('11. LS export document submitted (INATRADE simulated)', cc, async () => {
-      await go(cc, '#/cc/operations?tab=export');
-      await cc.locator('tr', { hasText: JID }).first().waitFor({ timeout: 10000 });
-      await shot(cc, '11-cc-export');
+    await step('11. LS submitted; ROI printed, wet signatures + scan recorded', cc, async () => {
+      await as(cc, 'cc', 'u-ops-03', '#/cc/operations?tab=export');
+      const row = cc.locator('tr', { hasText: JID }).first();
+      await row.waitFor({ timeout: 10000 });
+      if (!/submitted/i.test(await row.innerText())) throw new Error('LS not submitted');
+      await row.getByRole('button', { name: 'Print for signing' }).click();
+      const dlg = cc.getByRole('dialog');
+      await dlg.getByText('Wet-ink signatures – not electronically signed (no TTE)').waitFor();
+      await shot(cc, '11a-cc-roi-ready');
+      const r = await expectDownload(cc, () => dlg.getByRole('button', { name: /Print for signing/ }).click(), 'ROI');
+      console.log(`\n     downloaded ${path.basename(r.file)} (${(r.size / 1024).toFixed(0)} KB)`);
+      await dlg.getByText(/Printed for signing/).waitFor();
+      const confirm = dlg.getByRole('button', { name: /Confirm wet-signed copy/ });
+      const boxes = dlg.locator('input[type="checkbox"]');
+      const n = await boxes.count();
+      if (n !== 4) throw new Error(`expected 4 signing parties, found ${n}`);
+      for (let i = 0; i < n; i++) await boxes.nth(i).check();
+      if (await confirm.isEnabled()) throw new Error('Confirm is enabled before the scan is uploaded');
+      // A "scan" of the printed form: the ROI page rendered to PNG (falls back to a 1×1 PNG without poppler).
+      let png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+      try {
+        execFileSync('pdftoppm', ['-png', '-r', '30', '-singlefile', r.file, path.join(OUT, 'roi-scan')]);
+        png = fs.readFileSync(path.join(OUT, 'roi-scan.png'));
+      } catch {}
+      await dlg.locator('[data-testid="roi-scan-input"]').setInputFiles({ name: 'ROI-signed-scan.png', mimeType: 'image/png', buffer: png });
+      await dlg.getByText('ROI-signed-scan.png').waitFor();
+      await shot(cc, '11b-cc-roi-signatures');
+      await confirm.click();
+      await dlg.getByText('Wet-signed copy on file').waitFor();
+      await dlg.getByRole('button', { name: 'Close' }).last().click();
+      await row.getByText('Wet-signed').waitFor();
+      await shot(cc, '11c-cc-export');
     });
 
     await step('12. Executive dashboard and vessel history reflect the job', cc, async () => {

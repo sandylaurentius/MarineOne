@@ -1,12 +1,14 @@
 /**
  * PDF documents generated in the browser (jsPDF). Every document carries the
- * SUCOFINDO branding, the Job ID, a verification QR code and a DEMO watermark.
+ * SUCOFINDO branding, the Job ID and a DEMO watermark; electronically approved documents
+ * also carry a verification QR code. The Report of Inspection is the exception: it is a
+ * form for wet-ink signatures, with no electronic approval line and no QR code.
  * Simulated values (hydrostatics, integrations, VA numbers) are labelled.
  */
 import jsPDF from 'jspdf';
 import autoTable, { type RowInput } from 'jspdf-autotable';
 import QRCode from 'qrcode';
-import type { Evidence, Invoice, Job, ServerDB } from '@/data/types';
+import type { Evidence, Invoice, Job, RoiSignatory, ServerDB } from '@/data/types';
 import logoUrl from '@/assets/sucofindo-logo.png';
 import { fmtDate, fmtDateTime, fmtIDR, fmtNum } from '@/lib/format';
 import { nowIso } from '@/lib/clock';
@@ -16,7 +18,7 @@ import { FORM_SCHEMAS } from '@/data/forms';
 import { COAL_PARAMS, MINERAL_PARAMS } from '@/api/lab';
 import { EVIDENCE_LABEL } from '@/api/validation';
 
-export type DocKind = 'work_order' | 'inspection' | 'eir' | 'draft_survey' | 'coa' | 'certificate' | 'invoice' | 'ls' | 'lhv';
+export type DocKind = 'work_order' | 'inspection' | 'eir' | 'draft_survey' | 'coa' | 'certificate' | 'invoice' | 'ls' | 'lhv' | 'roi';
 
 const NAVY: [number, number, number] = [16, 46, 80];
 const OCEAN: [number, number, number] = [0, 125, 165];
@@ -664,6 +666,80 @@ async function exportDoc(db: ServerDB, job: Job, type: 'LS' | 'LHV') {
   return { doc: ctx.doc, filename: `${job.id}_${type}.pdf` };
 }
 
+/** One box per party: role, organisation, a blank area for the wet-ink signature, a stamp area, name and date lines. */
+function wetSignatureGrid(ctx: Ctx, parties: RoiSignatory[]) {
+  const { doc } = ctx;
+  const gap = 6;
+  const w = (PAGE_W - 2 * M - gap) / 2;
+  const h = 46;
+  const first = (s: string, width: number) => String(doc.splitTextToSize(t(s), width)[0] ?? '');
+  for (let i = 0; i < parties.length; i += 2) {
+    ensure(ctx, h + 4);
+    for (let c = 0; c < 2 && i + c < parties.length; c++) {
+      const p = parties[i + c];
+      const x = M + c * (w + gap);
+      const y = ctx.y;
+      doc.setDrawColor(190, 200, 212);
+      doc.setLineWidth(0.3);
+      doc.roundedRect(x, y, w, h, 1.5, 1.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(...NAVY);
+      doc.text(first(`${i + c + 1}. ${p.role}`, w - 6), x + 3, y + 5.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...MUTED);
+      doc.text(p.organisation ? first(p.organisation, w - 6) : 'Organisation: ________________________', x + 3, y + 10);
+      // stamp area (dashed)
+      doc.setLineDashPattern([1, 1], 0);
+      doc.roundedRect(x + w - 26, y + 13, 23, 18, 1, 1);
+      doc.setLineDashPattern([], 0);
+      doc.setFontSize(7);
+      doc.text('Stamp', x + w - 14.5, y + 23, { align: 'center' });
+      // signature line
+      doc.setDrawColor(...INK);
+      doc.line(x + 3, y + 31, x + w - 30, y + 31);
+      doc.text('Wet-ink signature', x + 3, y + 34.5);
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      doc.text(first(`Name: ${p.name ?? '____________________________'}`, w - 6), x + 3, y + 39.5);
+      doc.text('Date: ______ / ______ / ____________', x + 3, y + 44);
+    }
+    ctx.y += h + 4;
+  }
+}
+
+async function roiDoc(db: ServerDB, job: Job) {
+  const d = Object.values(db.exportDocs).find((x) => x.jobId === job.id && x.type === 'ROI');
+  if (!d || d.status === 'pending') throw new Error('The ROI is available once the field data is submitted');
+  const ctx = await start(db, job, 'Report of Inspection (ROI)', d.docNo, 'Wet-ink signatures of all parties required – not electronically signed (no TTE)');
+  jobFacts(ctx);
+  const insp = db.inspections[job.id];
+  const v = db.vessels[job.vesselId];
+  const ds = insp?.draftSurvey;
+  const sum = ds && v ? summarizeSurvey(v, ds.stages, ds.operation, ds.blQuantity) : undefined;
+  const sample = Object.values(db.labSamples).find((s) => s.jobId === job.id);
+  const related = Object.values(db.exportDocs).filter((x) => x.jobId === job.id && x.type !== 'ROI').map((x) => x.docNo);
+  section(ctx, 'Inspection');
+  kv(ctx, [
+    ['Inspection period', job.startedAt ? `${fmtDateTime(job.startedAt)} – ${job.fieldSubmittedAt ? fmtDateTime(job.fieldSubmittedAt) : 'ongoing'}` : '—'],
+    ['Cargo', job.cargo.description],
+    ['Qty by draft survey', sum?.cargo !== undefined ? `${fmtNum(sum.cargo, 3)} MT (simulated hydrostatics)` : 'Not measured by draft survey'],
+    ['Nominated quantity', job.cargo.quantity ? `${fmtNum(job.cargo.quantity)} ${job.cargo.unit ?? 'MT'}` : '—'],
+    ['Sample / seal', sample ? `${sample.sampleNo} · seal ${sample.sealNo}` : '—'],
+    ['Laboratory', sample?.lab ?? '—'],
+    ['Field report', db.reports[`RPT-${job.id}-FLD`]?.reportNo ?? '—'],
+    ['Export documents', related.join(' · ') || '—'],
+  ]);
+  section(ctx, 'Findings');
+  para(ctx, insp?.findings || job.summary?.findings || '—');
+  section(ctx, `Wet-ink signatures (${(d.signatories ?? []).length} parties)`);
+  para(ctx, 'Each party signs this printed copy in wet ink and applies a company stamp where applicable. This report carries no electronic signature (TTE) and no verification QR code. The signed original stays with the parties; operations files a scan of it in Marine One.', 8, MUTED);
+  wetSignatureGrid(ctx, d.signatories ?? []);
+  finish(ctx, 'DEMO – fictional data. Requires the wet-ink signatures of all parties; not electronically signed (no TTE).');
+  return { doc: ctx.doc, filename: `${job.id}_ROI_${d.docNo.replace(/\//g, '-')}.pdf` };
+}
+
 export async function build(kind: DocKind, db: ServerDB, jobId: string, invoiceId?: string): Promise<{ doc: jsPDF; filename: string }> {
   const job = db.jobs[jobId];
   if (!job) throw new Error(`Job ${jobId} not found`);
@@ -689,5 +765,7 @@ export async function build(kind: DocKind, db: ServerDB, jobId: string, invoiceI
       return exportDoc(db, job, 'LS');
     case 'lhv':
       return exportDoc(db, job, 'LHV');
+    case 'roi':
+      return roiDoc(db, job);
   }
 }

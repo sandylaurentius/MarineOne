@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
 import { Activity, BatteryMedium, Camera, CheckCircle2, Clock, FileText, MapPin, RefreshCw, Siren, Smartphone, UserCheck, Wifi, WifiOff } from 'lucide-react';
-import type { Job } from '@/data/types';
+import type { ExportDoc, Job } from '@/data/types';
 import { useDb, useNow } from '@/ui/hooks';
 import { Avatar, Badge, Callout, EmptyState, PageHeader, ProgressBar, ServiceTags, SimTag, Stat, StatusBadge, Tabs } from '@/ui/kit';
 import { ok } from '@/ui/toast';
@@ -10,6 +10,8 @@ import { acknowledgeSos, resolveSos } from '@/api/field';
 import { fmtCoord, fmtDateTime, fmtDuration, fmtRelative } from '@/lib/format';
 import { DAY } from '@/lib/clock';
 import { useCan, useCCActor, SwitchRoleHint } from './common';
+import { isExportDocComplete, roiMissing, roiReceivedCount } from '@/api/roi';
+import { RoiModal, ROI_STEPS, roiShortStatus } from './RoiSignatures';
 
 type Tab = 'field' | 'sos' | 'export' | 'devices';
 const FIELD: Job['status'][] = ['assigned', 'accepted', 'in_progress', 'revision'];
@@ -60,7 +62,7 @@ export default function Operations() {
         tabs={[
           { key: 'field', label: 'Field jobs', count: fieldJobs.length },
           { key: 'sos', label: 'SOS alerts', count: activeSos.length || undefined },
-          { key: 'export', label: 'Export documents (LS / LHV)', count: exportDocs.filter((d) => d.status !== 'issued' && d.status !== 'submitted').length || undefined },
+          { key: 'export', label: 'Export documents (LS / LHV / ROI)', count: exportDocs.filter((d) => !isExportDocComplete(d)).length || undefined },
           { key: 'devices', label: 'DEV devices', count: Object.keys(db.heartbeats).length },
         ]}
       />
@@ -271,17 +273,27 @@ function SosDesk() {
 
 function ExportDocs() {
   const db = useDb();
+  const [sp, setSp] = useSearchParams();
+  const roiId = sp.get('roi');
   const docs = Object.values(db.exportDocs).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const byJob = new Map<string, typeof docs>();
   for (const d of docs) byJob.set(d.jobId, [...(byJob.get(d.jobId) ?? []), d]);
+  const openRoi = (id: string) => setSp({ tab: 'export', roi: id });
+  const steps = (d: ExportDoc, list: readonly string[], done: boolean) => (
+    <div className="mt-1 flex items-center gap-1">
+      {list.map((st, i) => (
+        <span key={st} className={clsx('h-1.5 w-6 rounded-full', i <= list.indexOf(d.status) ? (done ? 'bg-teal-500' : 'bg-ocean') : 'bg-slate-200')} title={st} />
+      ))}
+    </div>
+  );
   return (
     <div className="space-y-3">
       <Callout tone="info" icon={<FileText />}>
-        LHV (verification report) is issued with the SIMLAB Certificate of Analysis; the LS (surveyor report) is drafted when quality is known and submitted on QA/QC approval. INATRADE submission is <b>simulated</b>.
+        LHV (verification report) is issued with the SIMLAB Certificate of Analysis; the LS (surveyor report) is drafted when quality is known and submitted on QA/QC approval. INATRADE submission is <b>simulated</b>. The ROI (Report of Inspection) is <b>not signed electronically (no TTE)</b>: it is printed when field data is submitted, signed in wet ink by every party, and closed here once each signature is recorded and the scan is uploaded.
       </Callout>
       <div className="card overflow-x-auto">
         {byJob.size === 0 ? (
-          <EmptyState title="No export documents" body="Coal and mineral export jobs create LS/LHV records when field work is submitted." />
+          <EmptyState title="No export documents" body="Coal export jobs create LS/LHV/ROI records when field work is submitted." />
         ) : (
           <table className="table">
             <thead>
@@ -290,6 +302,7 @@ function ExportDocs() {
                 <th>Commodity · vessel</th>
                 <th>LHV</th>
                 <th>LS</th>
+                <th>ROI · wet-signed</th>
                 <th>Quantity</th>
               </tr>
             </thead>
@@ -298,21 +311,46 @@ function ExportDocs() {
                 const j = db.jobs[jobId];
                 const lhv = ds.find((d) => d.type === 'LHV');
                 const ls = ds.find((d) => d.type === 'LS');
-                const cell = (d?: (typeof ds)[number]) =>
+                const roi = ds.find((d) => d.type === 'ROI');
+                const cell = (d?: ExportDoc) =>
                   d ? (
                     <div>
                       <p className="num text-2xs text-ink-muted">{d.docNo}</p>
-                      <div className="mt-1 flex items-center gap-1">
-                        {EXPORT_STEPS.map((st, i) => (
-                          <span key={st} className={clsx('h-1.5 w-6 rounded-full', i <= EXPORT_STEPS.indexOf(d.status) ? (d.status === 'issued' || d.status === 'submitted' ? 'bg-teal-500' : 'bg-ocean') : 'bg-slate-200')} title={st} />
-                        ))}
-                        <span className="ml-1 text-2xs font-semibold capitalize text-ink">{d.status}</span>
+                      <div className="flex items-center gap-1">
+                        {steps(d, EXPORT_STEPS, isExportDocComplete(d))}
+                        <span className="ml-1 mt-1 text-2xs font-semibold capitalize text-ink">{d.status}</span>
                       </div>
                       {d.inatradeRef && <p className="text-2xs text-ink-muted">{d.inatradeRef}</p>}
                     </div>
                   ) : (
                     '—'
                   );
+                const roiCell = (d?: ExportDoc) => {
+                  if (!d) return '—';
+                  const n = (d.signatories ?? []).length;
+                  const action = d.status === 'draft' ? 'Print for signing' : d.status === 'printed' ? 'Record signatures' : d.status === 'signed' ? 'View' : null;
+                  return (
+                    <div>
+                      <p className="num text-2xs text-ink-muted">{d.docNo}</p>
+                      <div className="flex items-center gap-1">
+                        {steps(d, ROI_STEPS, d.status === 'signed')}
+                        <span className="ml-1 mt-1 text-2xs font-semibold text-ink">{roiShortStatus(d)}</span>
+                      </div>
+                      {d.status === 'printed' && (
+                        <p className="text-2xs text-ink-muted">
+                          {roiReceivedCount(d)}/{n} signatures{d.signedCopy ? ' · scan uploaded' : ''}
+                          {roiMissing(d).length === 0 ? ' · ready to confirm' : ''}
+                        </p>
+                      )}
+                      {d.status === 'signed' && <p className="text-2xs text-ink-muted">{n} parties · scan on file</p>}
+                      {action && (
+                        <button className="text-2xs font-semibold text-ocean hover:underline" onClick={() => openRoi(d.id)}>
+                          {action}
+                        </button>
+                      )}
+                    </div>
+                  );
+                };
                 return (
                   <tr key={jobId}>
                     <td>
@@ -327,6 +365,7 @@ function ExportDocs() {
                     </td>
                     <td>{cell(lhv)}</td>
                     <td>{cell(ls)}</td>
+                    <td>{roiCell(roi)}</td>
                     <td className="num text-xs">{ls?.quantityMt ? `${ls.quantityMt.toLocaleString('en-US')} MT` : '—'}</td>
                   </tr>
                 );
@@ -335,6 +374,7 @@ function ExportDocs() {
           </table>
         )}
       </div>
+      {roiId && <RoiModal docId={roiId} onClose={() => setSp({ tab: 'export' })} />}
     </div>
   );
 }
