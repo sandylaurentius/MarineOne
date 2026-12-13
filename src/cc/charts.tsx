@@ -208,11 +208,11 @@ export function RankedBars({ rows, fmt, color = SERIES[0], onSelect, empty = 'No
  * Meter row: measured ratio against an optional target. Fill carries state
  * (on target / below / far below) and is always paired with a text label.
  */
-export function MeterRow({ label, pct, target, standard, detail }: { label: ReactNode; pct: number | null; target?: { value: number; label: string }; standard?: ReactNode; detail?: ReactNode }) {
-  const state = pct === null ? 'none' : target ? (pct >= target.value ? 'ok' : pct >= target.value - 15 ? 'warn' : 'bad') : pct >= 90 ? 'ok' : pct >= 75 ? 'warn' : 'bad';
-  const fill = { ok: '#007DA5', warn: '#d97706', bad: '#dc3c3d', none: '#C5D0DC' }[state];
-  const track = { ok: '#C2E4F0', warn: '#fde7c2', bad: '#f8d4d4', none: '#EEF3F8' }[state];
-  const word = { ok: target ? 'On target' : 'Good', warn: target ? 'Below target' : 'Watch', bad: target ? 'Well below target' : 'Attention', none: 'No data' }[state];
+export function MeterRow({ label, pct, target, standard, detail, monitored = false }: { label: ReactNode; pct: number | null; target?: { value: number; label: string }; standard?: ReactNode; detail?: ReactNode; /** An indicator with no standard: shown without a good/bad judgement. */ monitored?: boolean }) {
+  const state = pct === null ? 'none' : monitored ? 'info' : target ? (pct >= target.value ? 'ok' : pct >= target.value - 15 ? 'warn' : 'bad') : pct >= 90 ? 'ok' : pct >= 75 ? 'warn' : 'bad';
+  const fill = { ok: '#007DA5', warn: '#d97706', bad: '#dc3c3d', info: '#6B8299', none: '#C5D0DC' }[state];
+  const track = { ok: '#C2E4F0', warn: '#fde7c2', bad: '#f8d4d4', info: '#E3E9F0', none: '#EEF3F8' }[state];
+  const word = { ok: target ? 'On target' : 'Good', warn: target ? 'Below target' : 'Watch', bad: target ? 'Well below target' : 'Attention', info: 'Monitored', none: 'No data' }[state];
   return (
     <div className="py-2">
       <div className="flex items-baseline justify-between gap-3">

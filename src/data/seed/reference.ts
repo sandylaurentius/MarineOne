@@ -31,13 +31,13 @@ export const ROLES: Role[] = [
 ];
 
 export const BRANCHES: Branch[] = [
-  { id: 'BR-JKT', code: 'JKT', name: 'Tanjung Priok', city: 'Jakarta', province: 'DKI Jakarta', lat: -6.104, lng: 106.881, tier: 'priority', ecosystem: 'Tanjung Priok', exportValueUsdBn: 64.8, exportShare: 24.0, focus: 'Container • Stuffing • LPG • On/off-hire', headName: 'Dimas Ardiansyah', labName: undefined },
-  { id: 'BR-SBY', code: 'SBY', name: 'Tanjung Perak', city: 'Surabaya', province: 'East Java', lat: -7.198, lng: 112.732, tier: 'priority', ecosystem: 'Tanjung Perak', exportValueUsdBn: 21.1, exportShare: 7.8, focus: 'Container • Pre-loading • Lashing • Draft', headName: 'Siti Rahmawati' },
-  { id: 'BR-BHD', code: 'BHD', name: 'Bahodopi', city: 'Morowali', province: 'Central Sulawesi', lat: -2.82, lng: 122.17, tier: 'priority', ecosystem: 'Bahodopi', exportValueUsdBn: 16.4, exportShare: 6.1, focus: 'Nickel ore & mineral • Draft survey', headName: 'Ahmad Fauzi', labName: 'Bahodopi Mineral Laboratory (demo)' },
-  { id: 'BR-BJM', code: 'BJM', name: 'Banjarmasin', city: 'Banjarmasin', province: 'South Kalimantan', lat: -3.33, lng: 114.59, tier: 'supporting', focus: 'Coal sampling • Draft survey (Taboneo)', headName: 'Yusuf Hidayat', labName: 'Banjarmasin Coal Laboratory (demo)' },
-  { id: 'BR-BPN', code: 'BPN', name: 'Balikpapan', city: 'Balikpapan', province: 'East Kalimantan', lat: -1.27, lng: 116.83, tier: 'supporting', focus: 'LPG custody transfer • Bunker', headName: 'Fajar Nugroho' },
-  { id: 'BR-BON', code: 'BON', name: 'Bontang', city: 'Bontang', province: 'East Kalimantan', lat: 0.13, lng: 117.5, tier: 'supporting', focus: 'LPG/LNG • Coal', headName: 'Fajar Nugroho' },
-  { id: 'BR-SGT', code: 'SGT', name: 'East Kutai', city: 'Sangatta', province: 'East Kalimantan', lat: 0.51, lng: 117.55, tier: 'supporting', focus: 'Coal sampling • on-site laboratory', headName: 'Arif Firmansyah', labName: 'East Kutai On-site Coal Laboratory (demo)' },
+  { id: 'BR-JKT', code: 'JKT', name: 'Tanjung Priok', city: 'Jakarta', province: 'DKI Jakarta', lat: -6.104, lng: 106.881, focus: 'Container • Stuffing • LPG • On/off-hire', headName: 'Dimas Ardiansyah', labName: undefined },
+  { id: 'BR-SBY', code: 'SBY', name: 'Tanjung Perak', city: 'Surabaya', province: 'East Java', lat: -7.198, lng: 112.732, focus: 'Container • Pre-loading • Lashing • Draft', headName: 'Siti Rahmawati' },
+  { id: 'BR-BHD', code: 'BHD', name: 'Bahodopi', city: 'Morowali', province: 'Central Sulawesi', lat: -2.82, lng: 122.17, focus: 'Nickel ore & mineral • Draft survey', headName: 'Ahmad Fauzi', labName: 'Bahodopi Mineral Laboratory (demo)' },
+  { id: 'BR-BJM', code: 'BJM', name: 'Banjarmasin', city: 'Banjarmasin', province: 'South Kalimantan', lat: -3.33, lng: 114.59, focus: 'Coal sampling • Draft survey (Taboneo)', headName: 'Yusuf Hidayat', labName: 'Banjarmasin Coal Laboratory (demo)' },
+  { id: 'BR-BPN', code: 'BPN', name: 'Balikpapan', city: 'Balikpapan', province: 'East Kalimantan', lat: -1.27, lng: 116.83, focus: 'LPG custody transfer • Bunker', headName: 'Fajar Nugroho' },
+  { id: 'BR-BON', code: 'BON', name: 'Bontang', city: 'Bontang', province: 'East Kalimantan', lat: 0.13, lng: 117.5, focus: 'LPG/LNG • Coal', headName: 'Fajar Nugroho' },
+  { id: 'BR-SGT', code: 'SGT', name: 'East Kutai', city: 'Sangatta', province: 'East Kalimantan', lat: 0.51, lng: 117.55, focus: 'Coal sampling • on-site laboratory', headName: 'Arif Firmansyah', labName: 'East Kutai On-site Coal Laboratory (demo)' },
 ];
 
 export const LOCATIONS: Location[] = [
@@ -209,21 +209,21 @@ export function buildTariffs(now: number): Tariff[] {
     id: `TRF-${serviceCode}`, serviceCode, name, unitLabel, tiers, minCharge, effectiveFrom: from, notes, active: true,
   });
   return [
-    t('CTR', 'Container condition survey – volume tiers', 'box', [{ min: 1, max: 50, price: 350_000 }, { min: 51, max: 200, price: 300_000 }, { min: 201, price: 260_000 }], 1_500_000, 'Tier price applies to all boxes in the order (FLP M2 tiered pricing). Illustrative demo tariff.'),
+    t('CTR', 'Container condition survey – volume tiers', 'box', [{ min: 1, max: 50, price: 350_000 }, { min: 51, max: 200, price: 300_000 }, { min: 201, price: 260_000 }], 1_500_000, 'Tier price applies to all boxes in the order. Illustrative demo tariff.'),
     t('STF', 'Stuffing / unstuffing supervision – volume tiers', 'box', [{ min: 1, max: 20, price: 650_000 }, { min: 21, max: 100, price: 575_000 }, { min: 101, price: 500_000 }], 1_950_000, 'Illustrative demo tariff.'),
-    t('COAL', 'Coal sampling & analysis – tonnage tiers', 'MT', [{ min: 0, max: 30_000, price: 2_100 }, { min: 30_001, max: 60_000, price: 1_950 }, { min: 60_001, price: 1_850 }], 25_000_000, 'FLP benchmark ~Rp2,000/ton incl. sampling, supervision, lab tests, LHV & LS. Illustrative demo tariff.'),
+    t('COAL', 'Coal sampling & analysis – tonnage tiers', 'MT', [{ min: 0, max: 30_000, price: 2_100 }, { min: 30_001, max: 60_000, price: 1_950 }, { min: 60_001, price: 1_850 }], 25_000_000, 'Includes sampling, supervision, lab tests, LHV & LS. Illustrative demo tariff.'),
     t('DRAFT', 'Draft survey (initial + final)', 'survey', [{ min: 1, price: 12_500_000 }], undefined, 'Illustrative demo tariff.'),
     t('LPG', 'LPG custody transfer', 'transfer', [{ min: 1, price: 18_000_000 }], undefined, 'Illustrative demo tariff.'),
     t('BUNKER', 'Bunker survey', 'survey', [{ min: 1, price: 9_500_000 }], undefined, 'Illustrative demo tariff.'),
     t('PRELOAD', 'Pre-loading survey', 'survey', [{ min: 1, price: 15_000_000 }], undefined, 'Illustrative demo tariff.'),
     t('LASH', 'Lashing & securing survey', 'survey', [{ min: 1, price: 8_500_000 }], undefined, 'Illustrative demo tariff.'),
     t('HIRE', 'On/off-hire condition survey', 'survey', [{ min: 1, price: 17_500_000 }], undefined, 'Illustrative demo tariff.'),
-    t('TANK', 'Tank / wall-wash inspection', 'survey', [{ min: 1, price: 11_000_000 }], undefined, 'Portfolio under review. Illustrative demo tariff.'),
-    t('LIQQ', 'Liquid cargo Q&Q inspection', 'survey', [{ min: 1, price: 16_000_000 }], undefined, 'Portfolio under review. Illustrative demo tariff.'),
-    t('HOLD', 'Hold cleanliness & hatch test', 'survey', [{ min: 1, price: 7_500_000 }], undefined, 'Portfolio under review. Illustrative demo tariff.'),
-    t('TALLY', 'Cargo tally', 'survey', [{ min: 1, price: 6_000_000 }], undefined, 'Portfolio under review. Illustrative demo tariff.'),
-    t('PNI', 'P&I / pre-purchase survey', 'survey', [{ min: 1, price: 14_000_000 }], undefined, 'Portfolio under review. Illustrative demo tariff.'),
-    t('LNG', 'LNG custody transfer', 'transfer', [{ min: 1, price: 35_000_000 }], undefined, 'Portfolio under review. Illustrative demo tariff.'),
+    t('TANK', 'Tank / wall-wash inspection', 'survey', [{ min: 1, price: 11_000_000 }], undefined, 'Illustrative demo tariff.'),
+    t('LIQQ', 'Liquid cargo Q&Q inspection', 'survey', [{ min: 1, price: 16_000_000 }], undefined, 'Illustrative demo tariff.'),
+    t('HOLD', 'Hold cleanliness & hatch test', 'survey', [{ min: 1, price: 7_500_000 }], undefined, 'Illustrative demo tariff.'),
+    t('TALLY', 'Cargo tally', 'survey', [{ min: 1, price: 6_000_000 }], undefined, 'Illustrative demo tariff.'),
+    t('PNI', 'P&I / pre-purchase survey', 'survey', [{ min: 1, price: 14_000_000 }], undefined, 'Illustrative demo tariff.'),
+    t('LNG', 'LNG custody transfer', 'transfer', [{ min: 1, price: 35_000_000 }], undefined, 'Illustrative demo tariff.'),
   ];
 }
 

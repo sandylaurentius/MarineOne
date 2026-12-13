@@ -51,7 +51,7 @@ The preview serves the build at http://localhost:4173. On first load the app see
 
 | Module | Route | What works |
 | --- | --- | --- |
-| A1 Executive dashboard | `dashboard` | KPIs computed from the records, with period, branch and service filters. FLP 2027 process targets appear only as labelled reference lines on the service-standard bars. |
+| A1 Executive dashboard | `dashboard` | KPIs computed from the records, with period, branch and service filters. |
 | A2 National operations map | `map` | Offline map with Priok, Perak, Bahodopi, Banjarmasin, Balikpapan, Bontang and East Kutai. Vessels move on a simulated AIS feed. Clicking a vessel opens its detail and jobs. |
 | A3 Order Hub | `orders` | Create, edit, confirm and cancel orders. Pricing uses tiered tariffs per box (containers), per tonne (coal) or per survey, with a minimum charge and contract discount. Confirming issues the Job ID, a digital work order and the eProject sync. |
 | A4 Vessel intelligence | `vessels` | Particulars, AIS status, survey history and the ship's constant trend. |
@@ -203,7 +203,7 @@ tests/e2e/    browser checks (Playwright scripts)
 - **Demo sign-in only.** Roles are enforced in the screens and in the browser-side rules layer, which is not a security boundary.
 - **ISO 6346:** container numbers are checked for format only; the check digit is not validated. The featured container DEMU 123456-7 would fail a check-digit test (the computed digit is 0).
 - **Same-officer laboratory verification** is allowed for convenience, and the COA says so. Production should enforce four-eyes verification.
-- **Portal share** (orders submitted through SIM) is a proxy for the FLP "jobs tracked on portal" KPI.
+- **Portal share** counts orders submitted through SIM. It does not measure how many jobs customers actually track on the portal, and no target is set for it.
 - **PDF fonts:** the PDFs use the standard PDF fonts, so characters outside Western European Latin (e.g. Δ, Σ) are written out ("Delta", "Sum").
 - **Browser coverage:** tested only in Chromium, at 1440×900, 1024×768 and 390×844. Safari, Firefox and physical devices have not been tested.
 
@@ -270,10 +270,5 @@ All four passed with zero console errors.
 ## Sources and attributions
 
 - **SUCOFINDO name and logo:** the logo files were taken from the presentation material supplied for this project. They are trademarks of PT SUCOFINDO, used here only for this internal prototype.
-- **FLP figures:** two sets of figures come from the FLP 2026 Group 9 final presentation, which is based on RJPP 2026–2030:
-  - the 2027 process targets, used as reference lines (60% of jobs tracked on the portal, 90% of invoices on schedule, 90% of complaints within SLA; `FLP_TARGETS` in `src/api/kpi.ts`);
-  - the port export values shown on the operations map's branch panels.
-
-  They are planning estimates and **need validation** before any external use.
 - **I-Marine Banjarmasin:** the legacy records in vessel history are simulated examples inspired by the I-Marine 2023 innovation deck. They are not real survey records.
 - **Map:** country outlines from Natural Earth (public domain) via the `world-atlas` package. They are pre-generated, and `npm run geo` rebuilds them.

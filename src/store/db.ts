@@ -11,7 +11,7 @@ import type { CollectionName, Collections, DbMeta, ServerDB } from '@/data/types
 import { loadServerDb, persistBatch, replaceServerDb, recordKey, type PersistBatch } from './persistence';
 import { setClockOffset } from '@/lib/clock';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 interface StoreState {
   db: ServerDB | null;

@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { AlertTriangle, BadgeCheck, Briefcase, CircleDollarSign, FlaskConical, MessageSquareWarning, PlugZap, Receipt, Ship, Siren, Users } from 'lucide-react';
 import { useDb, useLocalState, useNow } from '@/ui/hooks';
 import { Callout, Card, PageHeader, SimTag, Stat, StatusBadge } from '@/ui/kit';
-import { computeKpis, FLP_TARGETS, monthlySeries, revenueBy, type KpiFilter } from '@/api/kpi';
+import { computeKpis, monthlySeries, revenueBy, type KpiFilter } from '@/api/kpi';
 import { dispatchSlaLeft } from '@/api/jobs';
 import { DAY, nowMs, startOfDayWib, wibParts, wibToMs } from '@/lib/clock';
 import { fmtIDRCompact, fmtNum, fmtRelative, monthLabelFromKey } from '@/lib/format';
@@ -171,9 +171,9 @@ export default function Dashboard() {
             <MeterRow label="Surveyor dispatched ≤ 2 h" pct={k.dispatch.pct} detail={`${k.dispatch.num}/${k.dispatch.den} jobs · median ${k.medianDispatch === null ? '—' : `${Math.round(k.medianDispatch)} min`}`} standard="Standard: ≤ 2 h after confirmation" />
             <MeterRow label="Evidence uploaded same shift" pct={k.sameShift.pct} detail={`${k.sameShift.num}/${k.sameShift.den} field reports`} standard="Standard: same shift" />
             <MeterRow label="Certificate same day" pct={k.sameDayCert.pct} detail={`${k.sameDayCert.num}/${k.sameDayCert.den} certificates`} standard="Standard: ≤ 12 h after data complete" />
-            <MeterRow label="Invoice ≤ 1 day after close" pct={k.invoiceOneDay.pct} detail={`${k.invoiceOneDay.num}/${k.invoiceOneDay.den} invoices`} target={{ value: FLP_TARGETS.process2027.invoicesOnSchedule, label: `FLP 2027: invoices on schedule ≥ ${FLP_TARGETS.process2027.invoicesOnSchedule}%` }} />
-            <MeterRow label="Complaints resolved within SLA" pct={k.complaintSla.pct} detail={`${k.complaintSla.num}/${k.complaintSla.den} resolved tickets`} target={{ value: FLP_TARGETS.process2027.complaintsWithinSla, label: `FLP 2027 target ≥ ${FLP_TARGETS.process2027.complaintsWithinSla}%` }} />
-            <MeterRow label="Orders submitted via SIM portal" pct={k.portalShare.pct} detail={`${k.portalShare.num}/${k.portalShare.den} orders (proxy for portal adoption)`} target={{ value: FLP_TARGETS.process2027.jobsTrackedOnPortal, label: `FLP 2027: ${FLP_TARGETS.process2027.jobsTrackedOnPortal}% of jobs tracked on portal` }} />
+            <MeterRow label="Invoice ≤ 1 day after close" pct={k.invoiceOneDay.pct} detail={`${k.invoiceOneDay.num}/${k.invoiceOneDay.den} invoices`} standard="Standard: ≤ 1 day after job close" />
+            <MeterRow label="Complaints resolved within SLA" pct={k.complaintSla.pct} detail={`${k.complaintSla.num}/${k.complaintSla.den} resolved tickets`} standard="Standard: resolution SLA by priority" />
+            <MeterRow label="Orders submitted via SIM portal" pct={k.portalShare.pct} detail={`${k.portalShare.num}/${k.portalShare.den} orders (proxy for portal adoption)`} standard="No target set" monitored />
           </div>
         </Card>
       </div>
@@ -181,14 +181,14 @@ export default function Dashboard() {
       <div className="mb-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {(
           [
-            ['dispatchPct', 'Dispatch ≤ 2 h', undefined],
-            ['shiftPct', 'Same-shift evidence', undefined],
-            ['certPct', 'Same-day certificate', undefined],
-            ['invPct', 'Invoice ≤ 1 day', { value: FLP_TARGETS.process2027.invoicesOnSchedule, label: `FLP ${FLP_TARGETS.process2027.invoicesOnSchedule}%` }],
+            ['dispatchPct', 'Dispatch ≤ 2 h'],
+            ['shiftPct', 'Same-shift evidence'],
+            ['certPct', 'Same-day certificate'],
+            ['invPct', 'Invoice ≤ 1 day'],
           ] as const
-        ).map(([key, label, target]) => (
+        ).map(([key, label]) => (
           <ChartCard key={key} title={label} subtitle="% of jobs per month" table={{ columns: ['Month', '%'], rows: months.map((m) => [m.label, m[key] === null ? '—' : `${(m[key] as number).toFixed(1)}%`]) }}>
-            <MiniLine data={months} x="label" y={key} name={label} fmt={pctFmt} tickFmt={(l) => l.split(' ')[0]} target={target ? { ...target } : undefined} />
+            <MiniLine data={months} x="label" y={key} name={label} fmt={pctFmt} tickFmt={(l) => l.split(' ')[0]} />
           </ChartCard>
         ))}
       </div>

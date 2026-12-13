@@ -5,7 +5,7 @@ import { Info } from 'lucide-react';
 import { useDb, useLocalState, useNow } from '@/ui/hooks';
 import { Badge, Card, PageHeader, SimTag } from '@/ui/kit';
 import { Modal } from '@/ui/Modal';
-import { computeKpis, FLP_TARGETS, jobMatches, type KpiFilter } from '@/api/kpi';
+import { computeKpis, jobMatches, type KpiFilter } from '@/api/kpi';
 import { DISPATCH_SLA_MIN } from '@/api/jobs';
 import { CALIBRATED_TYPES } from '@/data/seed/reference';
 import { DAY, HOUR } from '@/lib/clock';
@@ -90,7 +90,7 @@ export default function Excellence() {
     .filter((x) => x.days < 30)
     .sort((a, b) => a.days - b.days);
 
-  const kpis: { key: string; label: string; value: number | null; num: number; den: number; target?: number; targetLabel: string; definition: string; onDrill?: () => void }[] = [
+  const kpis: { key: string; label: string; value: number | null; num: number; den: number; target?: number; monitored?: boolean; targetLabel: string; definition: string; onDrill?: () => void }[] = [
     {
       key: 'dispatch',
       label: 'Dispatch within 2 h',
@@ -130,8 +130,7 @@ export default function Excellence() {
       value: k.invoiceOneDay.pct,
       num: k.invoiceOneDay.num,
       den: k.invoiceOneDay.den,
-      target: FLP_TARGETS.process2027.invoicesOnSchedule,
-      targetLabel: `FLP 2027: invoices on schedule ≥ ${FLP_TARGETS.process2027.invoicesOnSchedule}%`,
+      targetLabel: 'Service standard ≤ 1 day',
       definition: 'Invoices whose issue time is ≤ 24 h after the job was closed. Marine One issues the invoice automatically at close.',
       onDrill: () => {
         const is = jobs.filter((j) => j.invoicedAt && j.closedAt && inR(j.invoicedAt));
@@ -144,8 +143,7 @@ export default function Excellence() {
       value: k.complaintSla.pct,
       num: k.complaintSla.num,
       den: k.complaintSla.den,
-      target: FLP_TARGETS.process2027.complaintsWithinSla,
-      targetLabel: `FLP 2027 target ≥ ${FLP_TARGETS.process2027.complaintsWithinSla}%`,
+      targetLabel: 'Service standard: resolution SLA by priority',
       definition: 'Resolved tickets raised in the period whose resolution time is before the resolution due time (priority-based SLA).',
       onDrill: () => {
         const cs = Object.values(db.complaints).filter((c) => inR(c.createdAt) && (!f.branchId || (c.jobId && db.jobs[c.jobId]?.branchId === f.branchId)));
@@ -158,6 +156,7 @@ export default function Excellence() {
       value: approved.length ? (fpy.length / approved.length) * 100 : null,
       num: fpy.length,
       den: approved.length,
+      monitored: true,
       targetLabel: 'Monitored (no target set)',
       definition: 'Jobs approved in the period without any revision request – a proxy for field-report quality.',
       onDrill: () => setDrill({ title: 'Approved jobs and revision cycles', columns: ['Job', 'Surveyor', 'Approved', 'Revisions'], rows: approved.map((j) => ({ jobId: j.id, flag: j.revisionCount > 0, cells: [j.id, name(j.surveyorId), fmtDateTime(j.approvedAt), j.revisionCount] })) }),
@@ -168,6 +167,7 @@ export default function Excellence() {
       value: k.calibration.pct,
       num: k.calibration.num,
       den: k.calibration.den,
+      target: 100,
       targetLabel: 'Requirement: 100%',
       definition: 'Calibrated instruments (hydrometers, tapes, thermometers, UTI, gas detectors …) whose calibration due date is today or later.',
     },
@@ -177,9 +177,9 @@ export default function Excellence() {
       value: k.portalShare.pct,
       num: k.portalShare.num,
       den: k.portalShare.den,
-      target: FLP_TARGETS.process2027.jobsTrackedOnPortal,
-      targetLabel: `FLP 2027: ${FLP_TARGETS.process2027.jobsTrackedOnPortal}% of jobs tracked on portal (proxy)`,
-      definition: 'Orders created in the period whose source is the SIM customer portal. Used as a proxy; the FLP target measures jobs tracked on the portal.',
+      monitored: true,
+      targetLabel: 'Monitored (no target set)',
+      definition: 'Orders created in the period whose source is the SIM customer portal – an indicator of portal adoption.',
     },
   ];
 
@@ -201,7 +201,7 @@ export default function Excellence() {
             </thead>
             <tbody>
               {kpis.map((r) => {
-                const status = r.value === null ? 'none' : r.target !== undefined ? (r.value >= r.target ? 'ok' : 'below') : r.value >= 90 ? 'ok' : r.value >= 75 ? 'watch' : 'below';
+                const status = r.value === null ? 'none' : r.monitored ? 'info' : r.target !== undefined ? (r.value >= r.target ? 'ok' : 'below') : r.value >= 90 ? 'ok' : r.value >= 75 ? 'watch' : 'below';
                 return (
                   <tr key={r.key} className={clsx(r.onDrill && 'row-click')} onClick={r.onDrill}>
                     <td>
@@ -213,7 +213,7 @@ export default function Excellence() {
                       {r.num}/{r.den}
                     </td>
                     <td className="text-xs text-ink-soft">{r.targetLabel}</td>
-                    <td>{status === 'none' ? <Badge>No data</Badge> : status === 'ok' ? <Badge tone="teal">{r.target !== undefined ? 'On target' : 'Good'}</Badge> : status === 'watch' ? <Badge tone="amber">Watch</Badge> : <Badge tone="red">{r.target !== undefined ? 'Below target' : 'Attention'}</Badge>}</td>
+                    <td>{status === 'none' ? <Badge>No data</Badge> : status === 'info' ? <Badge tone="gray">Info</Badge> : status === 'ok' ? <Badge tone="teal">{r.target !== undefined ? 'On target' : 'Good'}</Badge> : status === 'watch' ? <Badge tone="amber">Watch</Badge> : <Badge tone="red">{r.target !== undefined ? 'Below target' : 'Attention'}</Badge>}</td>
                   </tr>
                 );
               })}
@@ -309,7 +309,7 @@ export default function Excellence() {
                 {brRows.map((r) => (
                   <tr key={r.b.id}>
                     <td className="text-xs font-medium">
-                      {r.b.name} {r.b.tier === 'priority' && <Badge tone="navy">Priority</Badge>}
+                      {r.b.name}
                     </td>
                     <td className="num text-right text-xs">{r.created}</td>
                     <td className="num text-right text-xs">{fmtIDRCompact(r.revenue)}</td>

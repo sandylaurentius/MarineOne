@@ -11,7 +11,6 @@ import { Modal } from '@/ui/Modal';
 import { act, ok, toast } from '@/ui/toast';
 import { ComplaintSla, ComplaintStatus, fileToAttachment, MessageThread, PRIORITY_TONE } from '@/ui/complaintBits';
 import { fmtDateTime } from '@/lib/format';
-import { FLP_TARGETS } from '@/api/kpi';
 import { useCan, useCCActor, useCCUser, SwitchRoleHint } from './common';
 
 const FILTERS: { key: string; label: string; match: (c: Complaint, now: number) => boolean }[] = [
@@ -64,7 +63,7 @@ export default function Complaints() {
         <Stat label="Open tickets" value={all.filter((c) => c.status === 'open' || c.status === 'in_progress').length} icon={<MessageSquareWarning />} tone="amber" onClick={() => setFilter('active')} />
         <Stat label="Awaiting first response" value={all.filter((c) => c.status === 'open' && !c.firstResponseAt).length} icon={<Clock />} onClick={() => setFilter('overdue')} />
         <Stat label="Escalated" value={all.filter((c) => c.escalated && c.status !== 'closed').length} icon={<AlertTriangle />} tone="red" onClick={() => setFilter('escalated')} />
-        <Stat label="Resolved within SLA" value={resolved.length ? `${Math.round((withinSla.length / resolved.length) * 100)}%` : '—'} sub={`FLP 2027 target ≥ ${FLP_TARGETS.process2027.complaintsWithinSla}% · ${withinSla.length}/${resolved.length}`} icon={<CheckCircle2 />} tone="teal" />
+        <Stat label="Resolved within SLA" value={resolved.length ? `${Math.round((withinSla.length / resolved.length) * 100)}%` : '—'} sub={`${withinSla.length}/${resolved.length} resolved tickets`} icon={<CheckCircle2 />} tone="teal" />
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="no-scrollbar flex gap-1.5 overflow-x-auto">

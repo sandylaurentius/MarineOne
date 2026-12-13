@@ -40,7 +40,7 @@ export default function Billing() {
         <Stat label="Collected this month" value={fmtIDRCompact(kpi.collected)} icon={<Banknote />} tone="teal" />
         <Stat label="Outstanding receivables" value={fmtIDRCompact(outstanding)} sub={`${invoices.filter((i) => i.status !== 'paid').length} open invoices`} icon={<Wallet />} tone="ocean" />
         <Stat label="Overdue" value={fmtIDRCompact(overdue.reduce((s, i) => s + i.total - i.paidAmount, 0))} sub={`${overdue.length} invoices`} icon={<AlertTriangle />} tone="red" />
-        <Stat label="Invoice ≤ 1 day after close · 90 d" value={fmtPct(kpi90.invoiceOneDay.pct)} sub={`${kpi90.invoiceOneDay.num}/${kpi90.invoiceOneDay.den} jobs`} icon={<Clock />} tone="amber" footnote="Target 2027: 90% (FLP process target)" />
+        <Stat label="Invoice ≤ 1 day after close · 90 d" value={fmtPct(kpi90.invoiceOneDay.pct)} sub={`${kpi90.invoiceOneDay.num}/${kpi90.invoiceOneDay.den} jobs`} icon={<Clock />} tone="amber" />
       </div>
       {erpPending > 0 && (
         <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">

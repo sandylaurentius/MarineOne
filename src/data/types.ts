@@ -54,10 +54,6 @@ export interface Branch {
   province: string;
   lat: number;
   lng: number;
-  tier: 'priority' | 'supporting';
-  ecosystem?: string;
-  exportValueUsdBn?: number;
-  exportShare?: number;
   focus: string;
   headName: string;
   labName?: string;

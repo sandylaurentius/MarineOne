@@ -1,7 +1,7 @@
 /**
  * Demo clock.
- * The prototype simulates Marine One operating in December 2027 (post go-live of
- * DEV and SIM per the FLP 2026 roadmap). The real time-of-day (WIB) is kept and
+ * The prototype simulates Marine One operating in December 2027, after DEV and
+ * SIM have gone live. The real time-of-day (WIB) is kept and
  * the date is moved to the anchor date when demo data is seeded or reset, so
  * SLA countdowns and timestamps flow in real time during the presentation.
  */

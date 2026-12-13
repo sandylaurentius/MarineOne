@@ -253,7 +253,7 @@ export default function OpsMap() {
                   <g key={b.id} transform={`translate(${x},${y})`} className="cursor-pointer" onClick={() => select_({ kind: 'branch', id: b.id })} onMouseMove={(e) => showHover(e, `${b.name} branch · ${n} active jobs`)} onMouseLeave={() => setHover(null)}>
                     <circle r={14} fill="transparent" />
                     {selected && <circle r={11} fill="none" stroke="#102E50" strokeWidth={1.5} strokeDasharray="3 2" />}
-                    <rect x={-6} y={-6} width={12} height={12} rx={2} fill={b.tier === 'priority' ? '#102E50' : '#4D739E'} stroke="#fff" strokeWidth={2} />
+                    <rect x={-6} y={-6} width={12} height={12} rx={2} fill="#102E50" stroke="#fff" strokeWidth={2} />
                     {!detailZoom && layers.jobs && n > 0 && (
                       <g transform="translate(9,-9)">
                         <circle r={8} fill="#00B8AE" stroke="#fff" strokeWidth={1.5} />
@@ -497,10 +497,6 @@ function SelectionPanel({ sel, onClose, onFocus, onSelect }: { sel: NonNullable<
       <>
         {head(<Building2 />, `${b.name} branch`, `${b.city}, ${b.province}`)}
         <div className="flex-1 space-y-4 overflow-y-auto p-3">
-          <div className="flex flex-wrap gap-1.5">
-            <Badge tone={b.tier === 'priority' ? 'navy' : 'gray'}>{b.tier === 'priority' ? 'Priority ecosystem' : 'Supporting port'}</Badge>
-            {b.exportValueUsdBn && <Badge tone="ocean">Exports USD {b.exportValueUsdBn} bn · {b.exportShare}% (FLP)</Badge>}
-          </div>
           <KV
             items={[
               ['Focus', b.focus],

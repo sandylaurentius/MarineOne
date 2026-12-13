@@ -1,8 +1,4 @@
-/**
- * Operational KPIs computed from demo records (SIMULATED operational data).
- * FLP process targets are kept separately in FLP_TARGETS and are never
- * derived from these records.
- */
+/** Operational KPIs computed from demo records (SIMULATED operational data). */
 import type { Job, ServerDB, ServiceCode } from '@/data/types';
 import { DAY, HOUR, nowMs } from '@/lib/clock';
 import { monthKey } from '@/lib/format';
@@ -205,18 +201,3 @@ export function jobsBy(db: ServerDB, f: KpiFilter, by: 'service' | 'branch') {
   }
   return out;
 }
-
-/**
- * FLP 2027 process targets (FLP 2026 Group 9 final presentation; pending validation). Shown only as reference
- * lines next to KPIs computed from the demo records, never mixed into them.
- */
-export const FLP_TARGETS = {
-  process2027: {
-    jobsTrackedOnPortal: 60,
-    invoicesOnSchedule: 90,
-    complaintsWithinSla: 90,
-    quotationsWithin2Days: 90,
-    csi: 90.0,
-    retention: 90.0,
-  },
-};

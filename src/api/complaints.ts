@@ -1,4 +1,4 @@
-/** Customer complaint ticketing with SLA (FLP: close the four complaint areas). */
+/** Customer complaint ticketing with priority-based response and resolution SLAs. */
 import type { Attachment, Complaint, ComplaintCategory } from '@/data/types';
 import { commit, type Tx } from '@/store/db';
 import { HOUR, nowIso, nowMs, wibParts } from '@/lib/clock';
