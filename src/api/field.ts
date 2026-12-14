@@ -8,7 +8,6 @@ import { HOUR, nowIso, nowMs, wibParts } from '@/lib/clock';
 import { fmtLsNo, fmtReportNo, fmtSampleNo, fmtSimlabRef, uid } from '@/lib/ids';
 import { fmtDateTime } from '@/lib/format';
 import { checklistItemsFor } from '@/data/checklist';
-import { CALIBRATED_TYPES } from '@/data/seed/reference';
 import { bunkerQuantity, lpgQuantity } from '@/data/forms';
 import { summarizeSurvey } from '@/lib/draftSurvey';
 import { ApiError, assert, integrate, logAct, notifyTx, type Actor, requirePerm } from './core';
@@ -53,11 +52,7 @@ export function serverDeclineJob(surveyorId: string, jobId: string, reason: stri
     assert(job.status === 'assigned', 'Only newly assigned work orders can be declined');
     const actor = surveyorActor(tx, surveyorId);
     for (const a of tx.all('assignments').filter((x) => x.jobId === jobId && x.status === 'active')) tx.patch('assignments', a.id, { status: 'declined' });
-    for (const eid of job.equipmentIds) {
-      const e = tx.get('equipment', eid);
-      if (e && e.assignedJobId === jobId) tx.patch('equipment', eid, { status: 'available', assignedJobId: undefined, assignedSurveyorId: undefined });
-    }
-    tx.patch('jobs', jobId, { status: 'confirmed', surveyorId: undefined, equipmentIds: [], declineHistory: [...(job.declineHistory ?? []), { surveyorId, at, reason }], updatedAt: nowIso() });
+    tx.patch('jobs', jobId, { status: 'confirmed', surveyorId: undefined, declineHistory: [...(job.declineHistory ?? []), { surveyorId, at, reason }], updatedAt: nowIso() });
     logAct(tx, actor, 'Work order declined', 'job', jobId, jobId, reason, at);
     notifyTx(tx, { title: `Work order declined – ${jobId}`, body: `${actor.name}: ${reason}. Re-dispatch required.`, level: 'critical', roles: ['ops'], jobId, link: `/cc/dispatch?job=${jobId}` });
   });
@@ -71,8 +66,6 @@ export function serverStartJob(surveyorId: string, jobId: string, checklist: Saf
     const missing = checklistItemsFor(job).filter((i) => !checklist.items[i.key]);
     if (missing.length) throw new ApiError('Safety checklist incomplete – survey cannot start', missing.map((m) => m.label));
     assert(checkIn, 'Location check-in is required before starting');
-    const expired = job.equipmentIds.map((id) => tx.get('equipment', id)).filter((e) => e && CALIBRATED_TYPES.includes(e.type) && Date.parse(e.calibrationDue) < Date.parse(at));
-    if (expired.length) throw new ApiError('Calibration expired – replace equipment before starting', expired.map((e) => `${e!.tag} due ${fmtDateTime(e!.calibrationDue)}`));
     const actor = surveyorActor(tx, surveyorId);
     const existing = tx.get('inspections', jobId);
     tx.put('inspections', {
@@ -226,10 +219,6 @@ export function serverSubmitJob(surveyorId: string, jobId: string, draft: Inspec
         }
         openRoiTx(tx, job, at);
       }
-    }
-    for (const eid of job.equipmentIds) {
-      const e = tx.get('equipment', eid);
-      if (e && e.assignedJobId === jobId) tx.patch('equipment', eid, { status: 'available', assignedJobId: undefined, assignedSurveyorId: undefined });
     }
     tx.patch('jobs', jobId, {
       status: next,

@@ -261,7 +261,7 @@ export default function Excellence() {
           </div>
         </ChartCard>
 
-        <Card title="Calibration due ≤ 30 days" subtitle="Instruments that block dispatch once expired" pad={false} actions={<Link to="/cc/settings?tab=equipment" className="text-xs font-semibold text-ocean hover:underline">Record calibration</Link>}>
+        <Card title="Calibration due ≤ 30 days" subtitle="Instruments to recalibrate before they are used again" pad={false} actions={<Link to="/cc/settings?tab=equipment" className="text-xs font-semibold text-ocean hover:underline">Record calibration</Link>}>
           {eq.length === 0 ? (
             <p className="p-4 text-xs text-ink-muted">All calibrated instruments are valid for more than 30 days.</p>
           ) : (

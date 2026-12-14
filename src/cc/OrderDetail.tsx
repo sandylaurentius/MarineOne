@@ -261,7 +261,6 @@ function Overview({ job }: { job: Job }) {
   const c = db.customers[job.customerId];
   const loc = db.locations[job.locationId];
   const sv = job.surveyorId ? db.users[job.surveyorId] : undefined;
-  const eq = job.equipmentIds.map((e) => db.equipment[e]).filter(Boolean);
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-4">
@@ -421,18 +420,6 @@ function Overview({ job }: { job: Job }) {
                   ['Started', job.startedAt ? fmtDateTime(job.startedAt) : '—'],
                 ]}
               />
-              {eq.length > 0 && (
-                <ul className="mt-2 space-y-1 text-xs">
-                  {eq.map((e) => (
-                    <li key={e.id} className="flex justify-between gap-2">
-                      <span className="truncate">
-                        <span className="font-mono font-semibold">{e.tag}</span> {e.name}
-                      </span>
-                      <span className="shrink-0 text-ink-muted">cal. {fmtDateTime(e.calibrationDue).split(',')[0]}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </>
           ) : (
             <p className="text-xs text-ink-muted">No surveyor assigned yet.</p>

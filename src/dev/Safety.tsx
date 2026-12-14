@@ -4,10 +4,9 @@ import clsx from 'clsx';
 import { CheckSquare, Crosshair, Lock, MapPin, PlayCircle, ShieldCheck, Square } from 'lucide-react';
 import type { CheckIn } from '@/data/types';
 import { checklistItemsFor, CHECKIN_RADIUS_M, type ChecklistItem } from '@/data/checklist';
-import { CALIBRATED_TYPES } from '@/data/seed/reference';
 import { enqueue, setLocalStatus, updateDraft, isOnline, useDevice } from '@/store/device';
-import { nowIso, nowMs } from '@/lib/clock';
-import { fmtCoord, fmtDate, fmtDateTime } from '@/lib/format';
+import { nowIso } from '@/lib/clock';
+import { fmtCoord, fmtDateTime } from '@/lib/format';
 import { Badge, Callout, Spinner, Toggle } from '@/ui/kit';
 import { toast } from '@/ui/toast';
 import { getFix, useWorkOrder } from './common';
@@ -39,23 +38,16 @@ export default function Safety() {
   const checked = draft?.checklist.items ?? {};
   const checkIn = draft?.checkIn;
   const readOnly = view.status !== 'accepted';
-  const calibrated = view.snap.equipment.filter((e) => CALIBRATED_TYPES.includes(e.type));
-  const expired = calibrated.filter((e) => Date.parse(e.calibrationDue) < nowMs());
-  const calOk = expired.length === 0;
   const missing = items.filter((i) => !checked[i.key]);
-  const canStart = !readOnly && missing.length === 0 && !!checkIn && calOk;
+  const canStart = !readOnly && missing.length === 0 && !!checkIn;
 
   const setItem = (it: ChecklistItem, v: boolean) => {
     if (readOnly) return;
-    if (it.auto === 'calibration' && v && !calOk) {
-      toast.error('Calibration expired', expired.map((e) => `${e.tag} ${e.name} – due ${fmtDate(e.calibrationDue)}`));
-      return;
-    }
     updateDraft(j.id, (d) => ({ ...d, checklist: { ...d.checklist, items: { ...d.checklist.items, [it.key]: v } } }));
   };
   const confirmGroup = (g: string) => {
     if (readOnly) return;
-    const keys = items.filter((i) => i.group === g && !(i.auto === 'calibration' && !calOk)).map((i) => i.key);
+    const keys = items.filter((i) => i.group === g).map((i) => i.key);
     updateDraft(j.id, (d) => ({ ...d, checklist: { ...d.checklist, items: { ...d.checklist.items, ...Object.fromEntries(keys.map((k) => [k, true])) } } }));
   };
 
@@ -98,7 +90,6 @@ export default function Safety() {
                 ) : (
                   <>
                     <span className="font-semibold text-amber-700">Survey locked</span> · {missing.length} item(s) open{!checkIn ? ' · check-in required' : ''}
-                    {!calOk ? ' · calibration expired' : ''}
                   </>
                 )}
               </p>
@@ -141,23 +132,13 @@ export default function Safety() {
             <ul className="divide-y divide-line">
               {gi.map((it) => {
                 const on = !!checked[it.key];
-                const blocked = it.auto === 'calibration' && !calOk;
                 return (
                   <li key={it.key}>
-                    <button type="button" disabled={readOnly} onClick={() => setItem(it, !on)} className={clsx('flex w-full items-start gap-3 px-4 py-3 text-left', !readOnly && 'active:bg-canvas', blocked && 'bg-red-50/60')}>
-                      {on ? <CheckSquare className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" /> : <Square className={clsx('mt-0.5 h-5 w-5 shrink-0', blocked ? 'text-red-400' : 'text-ink-muted')} />}
+                    <button type="button" disabled={readOnly} onClick={() => setItem(it, !on)} className={clsx('flex w-full items-start gap-3 px-4 py-3 text-left', !readOnly && 'active:bg-canvas')}>
+                      {on ? <CheckSquare className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" /> : <Square className="mt-0.5 h-5 w-5 shrink-0 text-ink-muted" />}
                       <span className="min-w-0 flex-1">
                         <span className={clsx('block text-[13.5px]', on ? 'text-ink' : 'font-medium text-ink')}>{it.label}</span>
                         {it.hint && <span className="mt-0.5 block text-2xs font-semibold uppercase tracking-wide text-amber-700">{it.hint}</span>}
-                        {it.auto === 'calibration' && (
-                          <span className={clsx('mt-1 block text-xs', calOk ? 'text-ink-muted' : 'font-medium text-red-700')}>
-                            {calibrated.length === 0
-                              ? 'No calibrated instruments assigned to this job.'
-                              : calOk
-                                ? `Verified against equipment register: ${calibrated.map((e) => `${e.tag} (due ${fmtDate(e.calibrationDue)})`).join(', ')}`
-                                : `Expired: ${expired.map((e) => `${e.tag} due ${fmtDate(e.calibrationDue)}`).join(', ')} – ask the coordinator to replace the instrument.`}
-                          </span>
-                        )}
                       </span>
                     </button>
                   </li>

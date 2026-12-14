@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, MapPin, Smartphone, Timer, Wrench, XCircle } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, CheckCircle2, ExternalLink, MapPin, Smartphone, Timer, XCircle } from 'lucide-react';
 import type { Job } from '@/data/types';
 import { useDb, useNow } from '@/ui/hooks';
 import { Badge, Card, EmptyState, PageHeader, ServiceTags, SlaChip, StatusBadge, Tabs, Avatar, Segmented } from '@/ui/kit';
 import { act, ok, toast } from '@/ui/toast';
-import { assignSurveyor, dispatchOptions, dispatchSlaLeft, equipmentOptions, expiredCerts, surveyorWorkload, DISPATCH_SLA_MIN } from '@/api/jobs';
+import { assignSurveyor, dispatchOptions, dispatchSlaLeft, expiredCerts, surveyorWorkload, DISPATCH_SLA_MIN } from '@/api/jobs';
 import { setSurveyorAvailability } from '@/api/system';
 import { fmtDate, fmtDateTime, fmtDuration, fmtNum } from '@/lib/format';
 import { DAY, nowMs } from '@/lib/clock';
@@ -36,7 +36,7 @@ export default function Dispatch() {
       <PageHeader
         eyebrow="A5 · Dispatch"
         title="Dispatch"
-        subtitle={`Assign by competency, valid certification, calibrated equipment and workload. Target: surveyor assigned ≤ ${DISPATCH_SLA_MIN / 60} h after confirmation.`}
+        subtitle={`Assign by competency, valid certification and workload. Target: surveyor assigned ≤ ${DISPATCH_SLA_MIN / 60} h after confirmation.`}
         actions={
           <div className="flex items-center gap-3 rounded-md border border-line bg-white px-3 py-1.5 text-xs">
             <Timer className="h-4 w-4 text-ocean" />
@@ -99,22 +99,8 @@ function AssignPanel({ job }: { job: Job }) {
   const canDispatch = useCan('dispatch');
   const now = useNow(15_000);
   const options = useMemo(() => dispatchOptions(db, job.id), [db, job.id]);
-  const eqGroups = useMemo(() => equipmentOptions(db, job.id), [db, job.id]);
   const [surveyor, setSurveyor] = useState<string | undefined>(job.surveyorId ?? options.find((o) => o.eligible)?.user.id);
-  const [equip, setEquip] = useState<Record<string, string>>({});
   const [showBlocked, setShowBlocked] = useState(true);
-
-  useEffect(() => {
-    // pre-select the first calibrated & available item per equipment type (or the job's current allocation)
-    const pick: Record<string, string> = {};
-    for (const g of eqGroups) {
-      const current = g.options.find((o) => job.equipmentIds.includes(o.equipment.id));
-      const best = current ?? g.options.find((o) => o.available && !o.expired);
-      if (best) pick[g.type] = best.equipment.id;
-    }
-    setEquip(pick);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [job.id]);
 
   const sla = job.status === 'confirmed' ? dispatchSlaLeft(job, now) : undefined;
   const chosen = options.find((o) => o.user.id === surveyor);
@@ -122,8 +108,7 @@ function AssignPanel({ job }: { job: Job }) {
 
   const assign = () => {
     if (!surveyor) return;
-    const ids = Object.values(equip);
-    const res = act(() => assignSurveyor(actor, job.id, surveyor, ids));
+    const res = act(() => assignSurveyor(actor, job.id, surveyor));
     if (res) {
       const sv = db.users[surveyor];
       toast.success(`${job.id} assigned to ${sv?.name}`, [`Work order pushed to DEV (simulated device sync)`, res.dispatchMinutes !== undefined ? `Dispatch time ${res.dispatchMinutes} min ${res.dispatchMinutes <= DISPATCH_SLA_MIN ? '(within 2 h SLA)' : '(SLA exceeded)'}` : 'Re-assignment recorded']);
@@ -165,7 +150,7 @@ function AssignPanel({ job }: { job: Job }) {
       </Card>
 
       <Card
-        title="1. Select surveyor"
+        title="Select surveyor"
         subtitle="Sorted: eligible → no warnings → fewest active jobs → nearest. Blocked candidates cannot be assigned."
         actions={<Segmented size="sm" value={showBlocked ? 'all' : 'eligible'} onChange={(v) => setShowBlocked(v === 'all')} options={[{ key: 'eligible', label: 'Eligible' }, { key: 'all', label: 'All' }]} />}
         pad={false}
@@ -213,40 +198,11 @@ function AssignPanel({ job }: { job: Job }) {
         </div>
       </Card>
 
-      <Card title="2. Allocate calibrated equipment" subtitle="Expired calibration blocks allocation; items in use on another job are unavailable.">
-        {eqGroups.length === 0 && <p className="text-xs text-ink-muted">No measuring equipment required.</p>}
-        <div className="grid gap-3 xl:grid-cols-2">
-          {eqGroups.map((g) => (
-            <div key={g.type}>
-              <p className="label capitalize">{g.type.replace('_', ' ')}</p>
-              <div className="space-y-1.5">
-                {g.options.map((o) => {
-                  const disabled = o.expired || !o.available;
-                  const sel = equip[g.type] === o.equipment.id;
-                  return (
-                    <label key={o.equipment.id} className={clsx('flex cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border px-2.5 py-2 text-xs', disabled ? 'cursor-not-allowed border-line bg-slate-50 opacity-80' : sel ? 'border-ocean bg-ocean-50/50' : 'border-line hover:border-navy-200')}>
-                      <input type="radio" name={`eq-${g.type}`} className="accent-[#007DA5]" disabled={disabled} checked={sel} onChange={() => setEquip((s) => ({ ...s, [g.type]: o.equipment.id }))} />
-                      <Wrench className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-                      <span className="min-w-[12rem] flex-1">
-                        <span className="font-mono font-semibold">{o.equipment.tag}</span> <span className="text-ink-soft">{o.equipment.name}</span>
-                        <span className="block text-2xs text-ink-muted">{o.calibrated ? `Calibration due ${fmtDate(o.equipment.calibrationDue)}` : 'No calibration required'}</span>
-                      </span>
-                      {o.expired ? <Badge tone="red">Cal. expired</Badge> : !o.available ? <Badge tone="gray">In use · {o.equipment.assignedJobId}</Badge> : o.expiringSoon ? <Badge tone="amber">Due in {Math.ceil(o.daysToDue)} d</Badge> : o.calibrated ? <Badge tone="teal">Valid</Badge> : null}
-                    </label>
-                  );
-                })}
-                {g.options.length === 0 && <p className="text-xs text-red-600">No {g.type.replace('_', ' ')} registered at this branch.</p>}
-              </div>
-            </div>
-          ))}
-        </div>
-      </Card>
-
       <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="text-[13px]">
           {chosen ? (
             <>
-              Assign <b>{chosen.user.name}</b> with {Object.keys(equip).length}/{eqGroups.length} equipment type(s).
+              Assign <b>{chosen.user.name}</b>.
               <span className="block text-xs text-ink-muted">The work order appears immediately in the surveyor's DEV app.</span>
             </>
           ) : (

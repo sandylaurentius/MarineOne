@@ -1,18 +1,17 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertTriangle, Anchor, CalendarClock, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleSlash, ClipboardCheck, Download, FileText, MapPin, Phone, Ship, Wrench, XCircle } from 'lucide-react';
+import { AlertTriangle, Anchor, CalendarClock, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleSlash, ClipboardCheck, Download, FileText, MapPin, Phone, Ship, XCircle } from 'lucide-react';
 import { enqueue, setLocalStatus, isOnline, useDevice } from '@/store/device';
-import { CALIBRATED_TYPES } from '@/data/seed/reference';
-import { nowIso, nowMs } from '@/lib/clock';
-import { fmtCoord, fmtDate, fmtDateTime, fmtNum } from '@/lib/format';
+import { nowIso } from '@/lib/clock';
+import { fmtCoord, fmtDateTime, fmtNum } from '@/lib/format';
 import { Badge, Card, KV, ProgressBar, StatusBadge } from '@/ui/kit';
 import { Modal } from '@/ui/Modal';
 import { toast } from '@/ui/toast';
 import { useDevUser, useWorkOrder } from './common';
 import { MissingJob, jobSteps, nextStepFor, servicesOf, useLocalEval, useServices } from './bits';
 
-const DECLINE_REASONS = ['Already committed to another job at that time', 'Not competent / certified for this cargo or service', 'Unfit for duty (health)', 'Assigned equipment not available', 'Site not reachable in time (transport / weather)', 'Other'];
+const DECLINE_REASONS = ['Already committed to another job at that time', 'Not competent / certified for this cargo or service', 'Unfit for duty (health)', 'Required equipment not available', 'Site not reachable in time (transport / weather)', 'Other'];
 
 export default function WorkOrder() {
   const { id } = useParams();
@@ -260,31 +259,6 @@ export default function WorkOrder() {
             <Contact role={`Customer PIC · ${view.snap.customerName}`} name={view.snap.customerPic} phone={view.snap.customerPhone} />
             <p className="text-2xs text-ink-muted">Demo contact numbers – calling is disabled in this demonstration.</p>
           </div>
-        </Card>
-
-        <Card title="Assigned equipment">
-          {view.snap.equipment.length === 0 ? (
-            <p className="text-sm text-ink-muted">No equipment assigned.</p>
-          ) : (
-            <ul className="space-y-2">
-              {view.snap.equipment.map((e) => {
-                const calibrated = CALIBRATED_TYPES.includes(e.type);
-                const expired = calibrated && Date.parse(e.calibrationDue) < nowMs();
-                return (
-                  <li key={e.id} className="flex items-center gap-2 text-[13px]">
-                    <Wrench className="h-4 w-4 shrink-0 text-ink-muted" />
-                    <span className="min-w-0 flex-1">
-                      <span className="font-medium text-ink">{e.name}</span>
-                      <span className="num block text-2xs text-ink-muted">
-                        {e.tag} · S/N {e.serial}
-                      </span>
-                    </span>
-                    {calibrated ? <Badge tone={expired ? 'red' : 'green'}>{expired ? 'Calibration expired' : `Cal. due ${fmtDate(e.calibrationDue)}`}</Badge> : <Badge>No calibration</Badge>}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
         </Card>
 
         {j.attachments.length > 0 && (

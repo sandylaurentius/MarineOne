@@ -151,7 +151,6 @@ export function refreshWorkOrders() {
         branchName: branch?.name ?? '—',
         coordinatorName: coord?.name ?? '—',
         coordinatorPhone: coord?.phone ?? '—',
-        equipment: job.equipmentIds.map((id) => db.equipment[id]).filter(Boolean),
         downloadedAt: nowIso(),
       };
       const isNew = !d.workOrders[job.id];

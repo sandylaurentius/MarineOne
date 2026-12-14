@@ -366,10 +366,6 @@ async function workOrder(db: ServerDB, job: Job) {
     table(ctx, ['#', 'Scope item'], s.scope.map((x, i) => [i + 1, x]), { colStyles: { 0: { cellWidth: 10 } } });
     table(ctx, ['Mandatory evidence', 'Minimum'], s.requiredEvidence.map((r) => [EVIDENCE_LABEL[r.category], r.min]), { colStyles: { 1: { cellWidth: 25, halign: 'center' } } });
   }
-  section(ctx, 'Assigned equipment & calibration');
-  const eq = job.equipmentIds.map((id) => db.equipment[id]).filter(Boolean);
-  if (eq.length) table(ctx, ['Tag', 'Equipment', 'Serial', 'Calibration due'], eq.map((e) => [e.tag, e.name, e.serial, fmtDate(e.calibrationDue)]));
-  else para(ctx, 'Equipment is allocated at dispatch.', 8.5, MUTED);
   section(ctx, 'Safety requirements (mandatory before start)');
   table(ctx, ['Group', 'Checklist item'], checklistItemsFor(job).map((i) => [i.group, i.label]));
   if (job.instructions) {

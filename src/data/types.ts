@@ -282,7 +282,6 @@ export interface Job {
   anchorage: boolean;
   labRequired: boolean;
   surveyorId?: ID;
-  equipmentIds: ID[];
   workOrderNo?: string;
   eProjectRef?: string;
   certificateId?: ID;
@@ -321,7 +320,6 @@ export interface Assignment {
   assignedAt: ISO;
   assignedBy: ID;
   status: 'active' | 'declined' | 'completed' | 'reassigned';
-  equipmentIds: ID[];
   dispatchMinutes?: number;
 }
 
@@ -332,9 +330,7 @@ export interface Equipment {
   type: EquipmentType;
   branchId: ID;
   serial: string;
-  status: 'available' | 'in_use' | 'maintenance';
-  assignedJobId?: ID;
-  assignedSurveyorId?: ID;
+  status: 'available' | 'maintenance';
   calibrationDue: ISO;
   lastCalibrated: ISO;
 }
@@ -861,7 +857,6 @@ export interface WorkOrderSnapshot {
   branchName: string;
   coordinatorName: string;
   coordinatorPhone: string;
-  equipment: Equipment[];
   downloadedAt: ISO;
 }
 

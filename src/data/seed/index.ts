@@ -447,7 +447,6 @@ export function generateSeed(mode: DbMeta['demoMode'] = 'presubmitted'): ServerD
       anchorage: loc.type === 'anchorage',
       labRequired,
       surveyorId: p.surveyorId,
-      equipmentIds: [],
       reportIds: [],
       revisionCount: p.status === 'revision' ? 1 : 0,
       qaComments: [],
@@ -499,17 +498,10 @@ export function generateSeed(mode: DbMeta['demoMode'] = 'presubmitted'): ServerD
     }
     if (t.assigned && sv) {
       const dispatchMinutes = Math.round((t.assigned - (t.confirmed ?? t.assigned)) / MIN);
-      const eq = pickEquipment(services, p.branchId, p.status);
-      job.equipmentIds = eq;
-      const asg: Assignment = { id: `ASG-${jobId}`, jobId, surveyorId: sv.id, role: 'lead', assignedAt: iso(t.assigned), assignedBy: ops.id, status: ['closed', 'certified', 'qa_review', 'lab_testing'].includes(p.status) ? 'completed' : 'active', equipmentIds: eq, dispatchMinutes };
+      burnEquipmentDraws(services, p.branchId);
+      const asg: Assignment = { id: `ASG-${jobId}`, jobId, surveyorId: sv.id, role: 'lead', assignedAt: iso(t.assigned), assignedBy: ops.id, status: ['closed', 'certified', 'qa_review', 'lab_testing'].includes(p.status) ? 'completed' : 'active', dispatchMinutes };
       put('assignments', asg);
       log(t.assigned, ops, 'CC', 'Surveyor assigned', 'assignment', asg.id, jobId, `${sv.name} · dispatch ${dispatchMinutes} min${dispatchMinutes > 120 ? ' (over 2 h SLA)' : ''}`);
-      if (['assigned', 'accepted', 'in_progress', 'revision'].includes(p.status)) {
-        for (const id of eq) {
-          const e = db.equipment[id];
-          if (e) put('equipment', { ...e, status: 'in_use', assignedJobId: jobId, assignedSurveyorId: sv.id });
-        }
-      }
     }
     if (t.accepted && sv) log(t.accepted, sv, 'DEV', 'Work order accepted', 'job', jobId, jobId);
     if (t.started && sv) log(t.started, sv, 'DEV', 'Safety checklist completed – survey started', 'inspection', jobId, jobId, `Check-in at ${loc.name}`);
@@ -574,15 +566,14 @@ export function generateSeed(mode: DbMeta['demoMode'] = 'presubmitted'): ServerD
     }
   }
 
-  function pickEquipment(services: Service[], branchId: string, status: JobStatus): string[] {
-    const need = [...new Set(services.flatMap((s) => s.requiredEquipment))];
-    const out: string[] = [];
-    for (const type of need) {
-      const cands = Object.values(db.equipment).filter((e) => e.type === type && e.branchId === branchId && e.status === 'available' && (new Date(e.calibrationDue).getTime() > NOW || ['closed', 'certified'].includes(status)) && !out.includes(e.id));
-      const any = cands.length ? cands : Object.values(db.equipment).filter((e) => e.type === type && e.branchId === branchId && !out.includes(e.id));
-      if (any.length) out.push(rng.pick(any).id);
+  /**
+   * Equipment is no longer allocated to jobs at dispatch. Seeds generated before that change drew one
+   * random number per required equipment type; the draws are kept so every later record stays identical.
+   */
+  function burnEquipmentDraws(services: Service[], branchId: string) {
+    for (const type of new Set(services.flatMap((s) => s.requiredEquipment))) {
+      if (Object.values(db.equipment).some((e) => e.type === type && e.branchId === branchId)) rng.pick([0]);
     }
-    return out;
   }
 
   function buildInspection(p: Plan, job: Job, services: Service[], vessel: Vessel, sv: User, lat: number, lng: number) {
@@ -919,7 +910,6 @@ export function generateSeed(mode: DbMeta['demoMode'] = 'presubmitted'): ServerD
       priority: 'normal',
       anchorage: false,
       labRequired: false,
-      equipmentIds: [],
       reportIds: [],
       revisionCount: 0,
       qaComments: [],

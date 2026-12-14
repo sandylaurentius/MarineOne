@@ -226,12 +226,7 @@ function EquipmentTab() {
                   </td>
                   <td className="text-xs">{db.branches[e.branchId]?.code}</td>
                   <td className="text-xs">
-                    <Badge tone={e.status === 'available' ? 'teal' : e.status === 'in_use' ? 'ocean' : 'amber'}>{e.status.replace('_', ' ')}</Badge>
-                    {e.assignedJobId && (
-                      <Link to={`/cc/orders/${e.assignedJobId}`} className="num ml-1 text-2xs text-ocean hover:underline">
-                        {e.assignedJobId}
-                      </Link>
-                    )}
+                    <Badge tone={e.status === 'available' ? 'teal' : 'amber'}>{e.status}</Badge>
                   </td>
                   <td className="text-xs">
                     {calibrated ? (

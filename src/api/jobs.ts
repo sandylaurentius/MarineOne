@@ -1,5 +1,5 @@
 /** Order Hub, dispatch and job lifecycle (status transitions with guards). */
-import type { Assignment, Attachment, ContainerItem, Equipment, Job, JobStatus, Report, ServerDB, ServiceCode, User } from '@/data/types';
+import type { Assignment, Attachment, ContainerItem, Job, JobStatus, Report, ServerDB, ServiceCode, User } from '@/data/types';
 import { commit, getDB, type Tx } from '@/store/db';
 import { DAY, HOUR, MIN, nowIso, nowMs, wibParts } from '@/lib/clock';
 import { fmtEProjectRef, fmtJobId, fmtReportNo, fmtWorkOrderNo, parseContainerNo, uid } from '@/lib/ids';
@@ -7,7 +7,6 @@ import { fmtDateTime, fmtIDR } from '@/lib/format';
 import { quote } from './pricing';
 import { ApiError, assert, integrate, logAct, notifyTx, type Actor, requirePerm } from './core';
 import { generateInvoiceTx } from './billing';
-import { CALIBRATED_TYPES } from '@/data/seed/reference';
 import { haversineM } from './validation';
 
 export const DISPATCH_SLA_MIN = 120;
@@ -116,7 +115,6 @@ export function createOrder(actor: Actor, input: OrderInput, source: Job['source
       priority: input.priority ?? 'normal',
       anchorage: loc.type === 'anchorage',
       labRequired: services.some((s) => s.labRequired),
-      equipmentIds: [],
       reportIds: [],
       revisionCount: 0,
       qaComments: [],
@@ -214,10 +212,6 @@ export function cancelOrder(actor: Actor, jobId: string, reason: string) {
 
 function releaseAssignment(tx: Tx, job: Job, status: Assignment['status']) {
   for (const a of tx.all('assignments').filter((x) => x.jobId === job.id && x.status === 'active')) tx.patch('assignments', a.id, { status });
-  for (const eid of job.equipmentIds) {
-    const e = tx.get('equipment', eid);
-    if (e && e.assignedJobId === job.id) tx.patch('equipment', eid, { status: 'available', assignedJobId: undefined, assignedSurveyorId: undefined });
-  }
 }
 
 /* ---------------- Dispatch ---------------- */
@@ -282,34 +276,7 @@ export function dispatchOptions(db: ServerDB, jobId: string): SurveyorOption[] {
   );
 }
 
-export interface EquipmentOption {
-  equipment: Equipment;
-  calibrated: boolean;
-  expired: boolean;
-  expiringSoon: boolean;
-  available: boolean;
-  daysToDue: number;
-}
-
-export function equipmentOptions(db: ServerDB, jobId: string): { type: Equipment['type']; options: EquipmentOption[] }[] {
-  const job = db.jobs[jobId];
-  if (!job) return [];
-  const types = [...new Set(job.serviceCodes.flatMap((c) => db.services[c]?.requiredEquipment ?? []))];
-  const now = nowMs();
-  return types.map((type) => {
-    const options = Object.values(db.equipment)
-      .filter((e) => e.type === type && e.branchId === job.branchId)
-      .map((e) => {
-        const calibrated = CALIBRATED_TYPES.includes(e.type);
-        const daysToDue = (Date.parse(e.calibrationDue) - now) / DAY;
-        return { equipment: e, calibrated, expired: calibrated && daysToDue < 0, expiringSoon: calibrated && daysToDue >= 0 && daysToDue < 14, available: e.status === 'available' || e.assignedJobId === jobId, daysToDue };
-      })
-      .sort((a, b) => Number(b.available && !b.expired) - Number(a.available && !a.expired) || Number(a.expiringSoon) - Number(b.expiringSoon) || b.daysToDue - a.daysToDue);
-    return { type, options };
-  });
-}
-
-export function assignSurveyor(actor: Actor, jobId: string, surveyorId: string, equipmentIds: string[]) {
+export function assignSurveyor(actor: Actor, jobId: string, surveyorId: string) {
   requirePerm(actor, 'dispatch');
   return commit((tx) => {
     const db = getDB();
@@ -318,32 +285,19 @@ export function assignSurveyor(actor: Actor, jobId: string, surveyorId: string, 
     const opt = dispatchOptions(db, jobId).find((o) => o.user.id === surveyorId);
     assert(opt, 'Surveyor not found');
     if (!opt.eligible) throw new ApiError(`${opt.user.name} cannot be assigned`, opt.blocks);
-    // equipment checks
-    const eqOpts = equipmentOptions(db, jobId);
-    const problems: string[] = [];
-    for (const group of eqOpts) {
-      const chosen = group.options.filter((o) => equipmentIds.includes(o.equipment.id));
-      if (!chosen.length) problems.push(`Select a ${group.type.replace('_', ' ')}`);
-      for (const c of chosen) {
-        if (c.expired) problems.push(`${c.equipment.tag}: calibration expired ${fmtDateTime(c.equipment.calibrationDue).split(',')[0]}`);
-        if (!c.available) problems.push(`${c.equipment.tag}: in use on ${c.equipment.assignedJobId}`);
-      }
-    }
-    if (problems.length) throw new ApiError('Equipment check failed', problems);
     const now = nowIso();
     const reassign = job.status === 'assigned' && job.surveyorId && job.surveyorId !== surveyorId;
     if (job.status === 'assigned') releaseAssignment(tx, job, 'reassigned');
     const firstAssign = !job.assignedAt;
     const dispatchMinutes = firstAssign && job.confirmedAt ? Math.round((nowMs() - Date.parse(job.confirmedAt)) / MIN) : undefined;
-    const asg: Assignment = { id: uid('ASG'), jobId, surveyorId, role: 'lead', assignedAt: now, assignedBy: actor.id, status: 'active', equipmentIds, dispatchMinutes };
+    const asg: Assignment = { id: uid('ASG'), jobId, surveyorId, role: 'lead', assignedAt: now, assignedBy: actor.id, status: 'active', dispatchMinutes };
     tx.put('assignments', asg);
-    for (const eid of equipmentIds) tx.patch('equipment', eid, { status: 'in_use', assignedJobId: jobId, assignedSurveyorId: surveyorId });
-    tx.patch('jobs', jobId, { status: 'assigned', surveyorId, equipmentIds, assignedAt: firstAssign ? now : job.assignedAt, updatedAt: now });
+    tx.patch('jobs', jobId, { status: 'assigned', surveyorId, assignedAt: firstAssign ? now : job.assignedAt, updatedAt: now });
     const sv = opt.user;
     const vessel = tx.must('vessels', job.vesselId);
     const loc = tx.must('locations', job.locationId);
-    integrate(tx, 'DEV Sync', 'outbound', 'PUSH /devices/work-orders', 'work_order.assigned', jobId, { jobId, surveyor: sv.name, equipment: equipmentIds.length });
-    logAct(tx, actor, reassign ? 'Surveyor re-assigned' : 'Surveyor assigned', 'assignment', asg.id, jobId, `${sv.name} · ${equipmentIds.length} equipment item(s)${dispatchMinutes !== undefined ? ` · dispatch ${dispatchMinutes} min${dispatchMinutes > DISPATCH_SLA_MIN ? ' (SLA exceeded)' : ' (within 2 h SLA)'}` : ''}`);
+    integrate(tx, 'DEV Sync', 'outbound', 'PUSH /devices/work-orders', 'work_order.assigned', jobId, { jobId, surveyor: sv.name });
+    logAct(tx, actor, reassign ? 'Surveyor re-assigned' : 'Surveyor assigned', 'assignment', asg.id, jobId, `${sv.name}${dispatchMinutes !== undefined ? ` · dispatch ${dispatchMinutes} min${dispatchMinutes > DISPATCH_SLA_MIN ? ' (SLA exceeded)' : ' (within 2 h SLA)'}` : ''}`);
     notifyTx(tx, { title: `New work order – ${jobId}`, body: `${db.services[job.serviceCodes[0]]?.name} · ${vessel.name} · ${loc.name}. Accept in DEV.`, level: 'info', userIds: [surveyorId], jobId, link: `/dev/jobs/${jobId}` });
     if (reassign && job.surveyorId) notifyTx(tx, { title: `Work order re-assigned – ${jobId}`, body: 'This job was re-assigned to another surveyor.', level: 'warning', userIds: [job.surveyorId], jobId });
     if (firstAssign) notifyTx(tx, { title: `Surveyor assigned – ${jobId}`, body: `${sv.name} will perform the survey (${loc.name}).`, level: 'info', customerId: job.customerId, jobId, link: `/sim/jobs/${jobId}` });
