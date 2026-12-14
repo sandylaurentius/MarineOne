@@ -125,8 +125,8 @@ export default function Orders() {
                 return (
                   <tr key={j.id} className={clsx('row-click', j.demoTag && 'bg-teal-50/40')} onClick={() => nav(`/cc/orders/${j.id}`)}>
                     <td>
-                      <div className="flex items-center gap-1.5">
-                        <span className="num font-semibold text-ocean">{j.id}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="num whitespace-nowrap font-semibold text-ocean">{j.id}</span>
                         {j.demoTag && <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-label="Demo job" />}
                         {j.priority === 'urgent' && <span className="badge bg-red-50 text-red-700">Urgent</span>}
                       </div>

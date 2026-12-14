@@ -42,14 +42,14 @@ function SlaLine({ label, due, doneAt, hours }: { label: string; due: string; do
     const met = Date.parse(doneAt) <= dueMs;
     return (
       <span className={clsx('inline-flex items-center gap-1 text-2xs', met ? 'text-teal-700' : 'text-red-700')}>
-        <Clock className="h-3 w-3" /> {label} {met ? 'met' : 'missed'} · {fmtDateTime(doneAt)} (SLA {hours} h)
+        <Clock className="h-3 w-3" /> {`${label} ${met ? 'met' : 'missed'} · ${fmtDateTime(doneAt)} (SLA ${hours} h)`}
       </span>
     );
   }
   const left = dueMs - nowMs();
   return (
     <span className={clsx('inline-flex items-center gap-1 text-2xs font-medium', left < 0 ? 'text-red-700' : left < 2 * 3600_000 ? 'text-amber-700' : 'text-ink-soft')}>
-      <Clock className="h-3 w-3" /> {label} {left < 0 ? `overdue ${fmtDuration(-left, { short: true })}` : `due in ${fmtDuration(left, { short: true })}`} (SLA {hours} h)
+      <Clock className="h-3 w-3" /> {`${label} ${left < 0 ? `overdue ${fmtDuration(-left, { short: true })}` : `due in ${fmtDuration(left, { short: true })}`} (SLA ${hours} h)`}
     </span>
   );
 }

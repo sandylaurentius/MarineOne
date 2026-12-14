@@ -109,7 +109,7 @@ export default function DraftSurveyScreen() {
             <StageEditor stage={stage} onChange={setStage} editable={editable} onAi={() => setAi(true)} />
             {editable && stage.stage !== 'initial' && (
               <button className="btn-ghost btn-sm text-red-600" onClick={() => setDel(true)}>
-                <Trash2 className="h-3.5 w-3.5" /> Remove {STAGE_LABEL[stage.stage].toLowerCase()} stage
+                <Trash2 className="h-3.5 w-3.5" /> {`Remove ${STAGE_LABEL[stage.stage].toLowerCase()} stage`}
               </button>
             )}
           </div>

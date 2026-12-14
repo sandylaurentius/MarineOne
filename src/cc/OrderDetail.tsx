@@ -270,7 +270,7 @@ function Overview({ job }: { job: Job }) {
               ['Job ID', <span className="num font-semibold">{job.id}</span>],
               ['Services', <span className="flex flex-wrap items-center gap-2">{svcNames(db, job)} <ServiceTags codes={job.serviceCodes} /></span>],
               ['Source', job.source === 'sim_portal' ? 'SIM customer portal' : job.source === 'eproject' ? 'eProject (simulated import)' : 'Order Hub'],
-              ['Created', `${fmtDateTime(job.createdAt)} by ${db.users[job.createdBy]?.name ?? job.createdBy}`],
+              ['Created', `${fmtDateTime(job.createdAt)} · ${db.users[job.createdBy]?.name ?? job.createdBy}`],
               ['Location', loc?.name],
               ['Requested start', job.scheduledStart ? fmtDateTime(job.scheduledStart) : '—'],
               ['Vessel ETA / ETD', `${job.eta ? fmtDateTime(job.eta) : '—'} / ${job.etd ? fmtDateTime(job.etd) : '—'}`],

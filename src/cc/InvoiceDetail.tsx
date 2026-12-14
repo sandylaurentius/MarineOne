@@ -204,9 +204,9 @@ function PaymentModal({ open, onClose, outstanding, onSave, vaRef }: { open: boo
         </Field>
         <Field label="Method">
           <select className="select" value={method} onChange={(e) => setMethod(e.target.value as Payment['method'])}>
-            <option>Virtual Account</option>
-            <option>Bank Transfer</option>
-            <option>Giro</option>
+            <option value="Virtual Account">Virtual Account</option>
+            <option value="Bank Transfer">Bank Transfer</option>
+            <option value="Giro">Giro</option>
           </select>
         </Field>
         <Field label="Reference" required>

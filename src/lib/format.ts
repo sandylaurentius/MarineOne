@@ -1,7 +1,17 @@
 import { nowMs, wibParts, startOfDayWib, DAY, WIB_OFFSET_MS } from './clock';
+import { getLang } from '@/i18n/lang';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/* Dates, durations and unit words follow the display language. Number notation (1,234.5) is the same in both
+ * languages, matching the English-language documents and certificates the system issues. */
+const MONTH_NAMES = {
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  id: ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'],
+};
+const WEEKDAY_NAMES = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  id: ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'],
+};
+const month = (i: number) => MONTH_NAMES[getLang()][i];
 const pad = (n: number) => String(n).padStart(2, '0');
 
 export const toMs = (v?: string | number | Date | null): number => {
@@ -15,13 +25,13 @@ export function fmtDate(v?: string | number | Date | null): string {
   const ms = toMs(v);
   if (Number.isNaN(ms)) return '—';
   const p = wibParts(ms);
-  return `${p.day} ${MONTHS[p.month]} ${p.year}`;
+  return `${p.day} ${month(p.month)} ${p.year}`;
 }
 export function fmtDateShort(v?: string | number | Date | null): string {
   const ms = toMs(v);
   if (Number.isNaN(ms)) return '—';
   const p = wibParts(ms);
-  return `${p.day} ${MONTHS[p.month]}`;
+  return `${p.day} ${month(p.month)}`;
 }
 export function fmtTime(v?: string | number | Date | null): string {
   const ms = toMs(v);
@@ -38,13 +48,13 @@ export function fmtWeekdayDate(v?: string | number | Date | null): string {
   const ms = toMs(v);
   if (Number.isNaN(ms)) return '—';
   const p = wibParts(ms);
-  return `${WEEKDAYS[p.weekday]}, ${p.day} ${MONTHS[p.month]} ${p.year}`;
+  return `${WEEKDAY_NAMES[getLang()][p.weekday]}, ${p.day} ${month(p.month)} ${p.year}`;
 }
 export function fmtMonth(v?: string | number | Date | null): string {
   const ms = toMs(v);
   if (Number.isNaN(ms)) return '—';
   const p = wibParts(ms);
-  return `${MONTHS[p.month]} ${String(p.year).slice(2)}`;
+  return `${month(p.month)} ${String(p.year).slice(2)}`;
 }
 export const monthKey = (ms: number) => {
   const p = wibParts(ms);
@@ -52,7 +62,7 @@ export const monthKey = (ms: number) => {
 };
 export const monthLabelFromKey = (key: string) => {
   const [y, m] = key.split('-').map(Number);
-  return `${MONTHS[m - 1]} ${String(y).slice(2)}`;
+  return `${month(m - 1)} ${String(y).slice(2)}`;
 };
 
 /** Value for <input type="datetime-local"> in WIB. */
@@ -78,10 +88,12 @@ export function fmtDuration(ms: number, opts: { short?: boolean } = {}): string 
   const h = Math.floor(s / 3600);
   s -= h * 3600;
   const m = Math.floor(s / 60);
+  // Indonesian spells the units out: "h" would read as hours (jam) to bilingual users, not days (hari).
+  const u = getLang() === 'id' ? { d: ' hari', h: ' jam', m: ' mnt' } : { d: 'd', h: 'h', m: 'm' };
   const parts: string[] = [];
-  if (d) parts.push(`${d}d`);
-  if (h || d) parts.push(`${h}h`);
-  if (!d) parts.push(`${m}m`);
+  if (d) parts.push(`${d}${u.d}`);
+  if (h || d) parts.push(`${h}${u.h}`);
+  if (!d) parts.push(`${m}${u.m}`);
   const out = opts.short ? parts.slice(0, 2).join(' ') : parts.join(' ');
   return neg ? `-${out}` : out;
 }
@@ -92,13 +104,15 @@ export function fmtRelative(v?: string | number | null): string {
   const diff = ms - nowMs();
   const abs = Math.abs(diff);
   const future = diff > 0;
+  const id = getLang() === 'id';
   let txt: string;
-  if (abs < 45_000) return future ? 'in a moment' : 'just now';
-  if (abs < 3600_000) txt = `${Math.round(abs / 60_000)} min`;
-  else if (abs < DAY) txt = `${Math.round(abs / 3600_000)} h`;
-  else if (abs < 30 * DAY) txt = `${Math.round(abs / DAY)} d`;
+  if (abs < 45_000) return id ? (future ? 'sebentar lagi' : 'baru saja') : future ? 'in a moment' : 'just now';
+  if (abs < 3600_000) txt = `${Math.round(abs / 60_000)} ${id ? 'mnt' : 'min'}`;
+  else if (abs < DAY) txt = `${Math.round(abs / 3600_000)} ${id ? 'jam' : 'h'}`;
+  else if (abs < 30 * DAY) txt = `${Math.round(abs / DAY)} ${id ? 'hari' : 'd'}`;
   else txt = fmtDate(ms);
   if (abs >= 30 * DAY) return txt;
+  if (id) return future ? `dalam ${txt}` : `${txt} lalu`;
   return future ? `in ${txt}` : `${txt} ago`;
 }
 
@@ -120,14 +134,15 @@ export function fmtIDR(n: number | undefined | null): string {
   // ASCII minus before the currency ("-Rp 75,000"): the PDF core fonts have no U+2212.
   return n < 0 ? `-Rp ${nf0.format(Math.round(-n))}` : `Rp ${nf0.format(Math.round(n))}`;
 }
-/** Compact rupiah: Rp 12.5 mn / IDR 1.24 bn */
+/** Compact rupiah: Rp 12.5 mn / IDR 1.24 bn (Indonesian: Rp 12.5 jt / Rp 1.24 M) */
 export function fmtIDRCompact(n: number | undefined | null): string {
   if (n == null || Number.isNaN(n)) return '—';
   const a = Math.abs(n);
-  if (a >= 1e12) return `IDR ${(n / 1e12).toFixed(2)} tn`;
-  if (a >= 1e9) return `IDR ${(n / 1e9).toFixed(2)} bn`;
-  if (a >= 1e6) return `Rp ${(n / 1e6).toFixed(1)} mn`;
-  if (a >= 1e3) return `Rp ${(n / 1e3).toFixed(0)} k`;
+  const id = getLang() === 'id';
+  if (a >= 1e12) return id ? `Rp ${(n / 1e12).toFixed(2)} T` : `IDR ${(n / 1e12).toFixed(2)} tn`;
+  if (a >= 1e9) return id ? `Rp ${(n / 1e9).toFixed(2)} M` : `IDR ${(n / 1e9).toFixed(2)} bn`;
+  if (a >= 1e6) return `Rp ${(n / 1e6).toFixed(1)} ${id ? 'jt' : 'mn'}`;
+  if (a >= 1e3) return `Rp ${(n / 1e3).toFixed(0)} ${id ? 'rb' : 'k'}`;
   return `Rp ${nf0.format(n)}`;
 }
 export function fmtPct(n: number | undefined | null, decimals = 0): string {

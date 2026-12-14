@@ -11,6 +11,7 @@ import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { useMediaQuery } from '@/ui/hooks';
 import { Spinner } from '@/ui/kit';
 import { DevUserContext } from './common';
+import { LangToggle } from '@/i18n/LangToggle';
 
 const NAV = [
   { to: '/dev', label: 'Home', icon: Home, end: true },
@@ -96,6 +97,7 @@ export default function DevLayout() {
         <button onClick={() => nav('/dev/sos')} className="inline-flex h-9 items-center gap-1 rounded-full bg-red-600 px-2.5 text-[11px] font-bold tracking-wide text-white shadow hover:bg-red-700" aria-label="Emergency SOS">
           <Siren className="h-4 w-4" /> SOS
         </button>
+        <LangToggle dark className="hidden sm:inline-flex" />
         <NotificationBell user={user} app="dev" dark />
         <RoleSwitcher user={user} app="dev" dark />
       </div>

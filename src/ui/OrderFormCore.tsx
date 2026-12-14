@@ -238,7 +238,7 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
             <Field label="Cargo type">
               <select className="select" value={f.cargo.type} onChange={(e) => set('cargo', { ...f.cargo, type: e.target.value })}>
                 {CARGO_TYPES.map((t) => (
-                  <option key={t}>{t}</option>
+                  <option key={t} value={t}>{t}</option>
                 ))}
               </select>
             </Field>
@@ -283,7 +283,7 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
                       </select>
                       <select className="select" value={c.type} onChange={(e) => updateContainer(i, { type: e.target.value })} aria-label="Type">
                         {CTYPES.map((t) => (
-                          <option key={t}>{t}</option>
+                          <option key={t} value={t}>{t}</option>
                         ))}
                       </select>
                       <input className="input" value={c.seal ?? ''} onChange={(e) => updateContainer(i, { seal: e.target.value })} placeholder="Seal number" aria-label="Seal number" />

@@ -10,6 +10,7 @@ import { create } from 'zustand';
 import type { CollectionName, Collections, DbMeta, ServerDB } from '@/data/types';
 import { loadServerDb, persistBatch, replaceServerDb, recordKey, type PersistBatch } from './persistence';
 import { setClockOffset } from '@/lib/clock';
+import { withLang } from '@/i18n/lang';
 
 export const SCHEMA_VERSION = 8;
 
@@ -183,7 +184,8 @@ export function flushPersistence() {
 export function commit<T>(fn: (tx: Tx) => T): T {
   const db = getDB();
   const tx = new Tx(db);
-  const out = fn(tx);
+  // Text stored in records (notifications, activity, messages) is written in English; the UI translates it on display.
+  const out = withLang('en', () => fn(tx));
   if (tx.isEmpty()) return out;
   const { next, batch } = tx.result();
   useStore.setState((s) => ({ db: next, rev: s.rev + 1 }));

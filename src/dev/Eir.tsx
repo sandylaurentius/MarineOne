@@ -205,21 +205,21 @@ export default function Eir() {
         <Field label="Movement / purpose">
           <select className="select" disabled={!editable} value={eir.movement} onChange={(e) => setEir({ movement: e.target.value as EirData['movement'] })}>
             {MOVEMENTS.map((m) => (
-              <option key={m}>{m}</option>
+              <option key={m} value={m}>{m}</option>
             ))}
           </select>
         </Field>
         <Field label="Overall condition" hint={eir.damages.length ? 'Derived from damage records – can be overridden' : undefined}>
           <select className="select" disabled={!editable} value={eir.overallCondition} onChange={(e) => setEir({ overallCondition: e.target.value as EirData['overallCondition'] })}>
             {OVERALL.map((m) => (
-              <option key={m}>{m}</option>
+              <option key={m} value={m}>{m}</option>
             ))}
           </select>
         </Field>
         <Field label="Cleanliness">
           <select className="select" disabled={!editable} value={eir.cleanliness} onChange={(e) => setEir({ cleanliness: e.target.value as EirData['cleanliness'] })}>
             {CLEAN.map((m) => (
-              <option key={m}>{m}</option>
+              <option key={m} value={m}>{m}</option>
             ))}
           </select>
         </Field>
@@ -347,7 +347,7 @@ function DamageEditor({ d, index, view, editable, onChange, onPhoto, onDelete, o
         <Field label="Damage type" required>
           <select className="select" disabled={!editable} value={d.type} onChange={(e) => onChange({ type: e.target.value as DamageType })}>
             {DAMAGE_TYPES.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
         </Field>
@@ -372,14 +372,14 @@ function DamageEditor({ d, index, view, editable, onChange, onPhoto, onDelete, o
         <Field label="Repair recommendation">
           <select className="select" disabled={!editable} value={d.repair} onChange={(e) => onChange({ repair: e.target.value as DamageRecord['repair'] })}>
             {REPAIRS.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
         </Field>
         <Field label="Condition">
           <select className="select" disabled={!editable} value={d.condition} onChange={(e) => onChange({ condition: e.target.value as DamageRecord['condition'] })}>
             {CONDITIONS.map((t) => (
-              <option key={t}>{t}</option>
+              <option key={t} value={t}>{t}</option>
             ))}
           </select>
         </Field>

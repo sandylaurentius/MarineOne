@@ -7,6 +7,7 @@ import { BrandLockup } from '@/ui/Logo';
 import { ResetDemoButton } from '@/ui/ResetDemo';
 import { StatusBadge, SimTag, Avatar } from '@/ui/kit';
 import { fmtDateTime } from '@/lib/format';
+import { LangToggle } from '@/i18n/LangToggle';
 
 const ENTRIES: { app: AppKey; title: string; tagline: string; body: string; icon: typeof Monitor; device: string; personas: string[] }[] = [
   {
@@ -56,13 +57,15 @@ export default function Entry() {
     <div className="min-h-full bg-canvas">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3">
-          <BrandLockup app="Integrated Marine TIC Platform" />
+          {/* The bar fills up as the screen narrows: phones keep only the language switch (the featured-job card links to the guide). */}
+          <BrandLockup app="Integrated Marine TIC Platform" appClassName="hidden sm:block" />
           <div className="flex items-center gap-2">
-            <Link to="/demo" className="btn btn-secondary">
-              <BookOpenCheck className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Demo guide & device preview</span>
-              <span className="sm:hidden">Demo</span>
+            <LangToggle />
+            <Link to="/demo" className="btn btn-secondary hidden sm:inline-flex">
+              <BookOpenCheck className="h-3.5 w-3.5" /> <span className="lg:hidden">Demo guide</span>
+              <span className="hidden lg:inline">Demo guide & device preview</span>
             </Link>
-            <ResetDemoButton className="hidden md:inline-flex" />
+            <ResetDemoButton className="hidden lg:inline-flex" />
           </div>
         </div>
       </header>

@@ -73,7 +73,7 @@ function Tariffs() {
               <button className={clsx('w-full px-4 py-2.5 text-left', selId === t.id ? 'bg-ocean-50' : 'hover:bg-canvas')} onClick={() => setSelId(t.id)}>
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-mono text-2xs font-semibold text-navy-600">{t.serviceCode}</span>
-                  <span className="num text-2xs text-ink-muted">{t.tiers.length} tier{t.tiers.length > 1 ? 's' : ''}</span>
+                  <span className="num text-2xs text-ink-muted">{`${t.tiers.length} tier${t.tiers.length > 1 ? 's' : ''}`}</span>
                 </span>
                 <span className="block truncate text-[13px] text-ink">{t.name}</span>
               </button>
@@ -284,7 +284,7 @@ function CalibrationModal({ eq, onClose }: { eq: Equipment | null; onClose: () =
           <button className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn btn-primary" onClick={() => eq && ok(() => recordCalibration(actor, eq.id, { certificateNo: certNo, lab, calibratedAt: fromLocalInput(at), dueAt: fromLocalInput(dueAt), result }), result === 'Fail' ? 'Calibration failed – instrument moved to maintenance' : 'Calibration recorded', result === 'Fail' ? undefined : 'Dispatch can assign this instrument again.') && onClose()}>
+          <button className="btn btn-primary" onClick={() => eq && ok(() => recordCalibration(actor, eq.id, { certificateNo: certNo, lab, calibratedAt: fromLocalInput(at), dueAt: fromLocalInput(dueAt), result }), result === 'Fail' ? 'Calibration failed – instrument moved to maintenance' : 'Calibration recorded', result === 'Fail' ? undefined : 'The instrument is back in service.') && onClose()}>
             Save calibration
           </button>
         </>
@@ -296,9 +296,9 @@ function CalibrationModal({ eq, onClose }: { eq: Equipment | null; onClose: () =
         </Field>
         <Field label="Result">
           <select className="select" value={result} onChange={(e) => setResult(e.target.value as typeof result)}>
-            <option>Pass</option>
-            <option>Adjusted</option>
-            <option>Fail</option>
+            <option value="Pass">Pass</option>
+            <option value="Adjusted">Adjusted</option>
+            <option value="Fail">Fail</option>
           </select>
         </Field>
         <Field label="Calibrated at">

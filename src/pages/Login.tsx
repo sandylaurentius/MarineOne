@@ -7,6 +7,7 @@ import { useStore } from '@/store/db';
 import { APP_OF_ROLE, HOME_OF_ROLE, login } from '@/store/session';
 import { BrandLockup } from '@/ui/Logo';
 import { Avatar } from '@/ui/kit';
+import { LangToggle } from '@/i18n/LangToggle';
 
 const APP_TITLE: Record<AppKey, string> = { cc: 'Command Center', sim: 'SIM Customer Portal', dev: 'DEV Field App' };
 const APP_ROLES: Record<AppKey, RoleKey[]> = { cc: ['executive', 'ops', 'qaqc', 'lab', 'finance'], sim: ['customer'], dev: ['surveyor'] };
@@ -56,9 +57,12 @@ export default function Login() {
       </aside>
       <main className="flex-1 px-5 py-8 lg:px-12">
         <div className="mx-auto max-w-xl">
-          <Link to="/" className="mb-6 inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-navy">
-            <ArrowLeft className="h-3.5 w-3.5" /> Entry page
-          </Link>
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <Link to="/" className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-navy">
+              <ArrowLeft className="h-3.5 w-3.5" /> Entry page
+            </Link>
+            <LangToggle />
+          </div>
           <div className="mb-4 flex gap-1.5">
             {(Object.keys(APP_TITLE) as AppKey[]).map((a) => (
               <button key={a} className={clsx('chip', a === app && 'chip-active')} onClick={() => nav(`/login?app=${a}`, { replace: true })}>

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import clsx from 'clsx';
-import { ChevronDown, ExternalLink, LogOut, Repeat } from 'lucide-react';
+import { ChevronDown, ExternalLink, Languages, LogOut, Repeat } from 'lucide-react';
 import type { AppKey, User } from '@/data/types';
 import { APP_OF_ROLE, HOME_OF_ROLE, login, logout } from '@/store/session';
 import { useStore } from '@/store/db';
 import { Avatar } from './kit';
+import { LangToggle } from '@/i18n/LangToggle';
 
 export const DEMO_PERSONAS = ['u-exec-01', 'u-ops-01', 'u-qa-01', 'u-lab-01', 'u-fin-01', 'u-sv-budi', 'u-sv-agus', 'u-cus-nsl', 'u-cus-bbe'];
 
@@ -26,7 +27,8 @@ export function useSwitchTo() {
   };
 }
 
-export function RoleSwitcher({ user, app, dark }: { user: User; app: AppKey; dark?: boolean }) {
+/** nameClassName: when the name and role appear beside the avatar (default: from md). */
+export function RoleSwitcher({ user, app, dark, nameClassName = 'hidden md:block' }: { user: User; app: AppKey; dark?: boolean; nameClassName?: string }) {
   const db = useStore((s) => s.db);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -45,7 +47,7 @@ export function RoleSwitcher({ user, app, dark }: { user: User; app: AppKey; dar
     <div className="relative" ref={ref}>
       <button onClick={() => setOpen((o) => !o)} className={clsx('flex items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors', dark ? 'hover:bg-white/10' : 'hover:bg-navy-50')} aria-haspopup="menu" aria-expanded={open}>
         <Avatar name={user.name} size={30} tone={app === 'sim' ? 'ocean' : app === 'dev' ? 'teal' : 'navy'} />
-        <span className="hidden min-w-0 leading-tight md:block">
+        <span className={clsx('min-w-0 leading-tight', nameClassName)}>
           <span className={clsx('block max-w-[160px] truncate text-[13px] font-semibold', dark ? 'text-white' : 'text-ink')}>{user.name}</span>
           <span className={clsx('block max-w-[160px] truncate text-2xs', dark ? 'text-white/60' : 'text-ink-muted')} title={user.customerId ? db.customers[user.customerId]?.name : undefined}>
             {user.customerId ? db.customers[user.customerId]?.name ?? roleName(user, db.roles) : roleName(user, db.roles)}
@@ -58,6 +60,12 @@ export function RoleSwitcher({ user, app, dark }: { user: User; app: AppKey; dar
           <div className="border-b border-line px-3.5 py-2.5">
             <p className="text-[13px] font-semibold text-ink">{user.name}</p>
             <p className="text-xs text-ink-muted">{user.title}</p>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-b border-line px-3.5 py-2">
+            <span className="inline-flex items-center gap-1 text-2xs font-semibold uppercase tracking-wide text-ink-muted">
+              <Languages className="h-3 w-3" /> Language
+            </span>
+            <LangToggle />
           </div>
           <div className="px-3.5 pb-1 pt-2.5 text-2xs font-semibold uppercase tracking-wide text-ink-muted">
             <Repeat className="mr-1 inline h-3 w-3" /> Switch demo role

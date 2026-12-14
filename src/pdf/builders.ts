@@ -10,7 +10,7 @@ import autoTable, { type RowInput } from 'jspdf-autotable';
 import QRCode from 'qrcode';
 import type { Evidence, Invoice, Job, RoiSignatory, ServerDB } from '@/data/types';
 import logoUrl from '@/assets/sucofindo-logo.png';
-import { fmtDate, fmtDateTime, fmtIDR, fmtNum } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtIDR, fmtNum } from '@/lib/formatEn';
 import { nowIso } from '@/lib/clock';
 import { summarizeSurvey, type StageResult } from '@/lib/draftSurvey';
 import { checklistItemsFor } from '@/data/checklist';

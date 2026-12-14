@@ -18,7 +18,7 @@ function FieldInput({ f, value, onChange, disabled }: { f: FormField; value: str
         <select className="select" disabled={disabled} value={typeof value === 'string' ? value : ''} onChange={(e) => onChange(e.target.value || undefined)}>
           <option value="">Select…</option>
           {f.options?.map((o) => (
-            <option key={o}>{o}</option>
+            <option key={o} value={o}>{o}</option>
           ))}
         </select>
       );

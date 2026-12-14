@@ -83,7 +83,7 @@ export default function JobTrack() {
               items={[
                 ['Service', svcNames(db, job)],
                 ['Vessel', vessel ? `${vessel.name} · IMO ${vessel.imo} · ${vessel.type}` : '—'],
-                ['Location', `${loc?.name ?? '—'} (${db.branches[job.branchId]?.name ?? ''})`],
+                ['Location', `${loc?.name ?? '—'} · ${db.branches[job.branchId]?.name ?? ''}`],
                 ['Requested', fmtDateTime(job.createdAt)],
                 ['Preferred start', job.scheduledStart ? fmtDateTime(job.scheduledStart) : '—'],
                 ['Vessel ETA / ETD', `${job.eta ? fmtDateTime(job.eta) : '—'} / ${job.etd ? fmtDateTime(job.etd) : '—'}`],

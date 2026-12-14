@@ -24,7 +24,7 @@ export function checklistItemsFor(job: Pick<Job, 'anchorage' | 'serviceCodes'>):
     { key: 'site_weather', label: 'Weather and sea state acceptable for the activity', group: 'Site conditions' },
     { key: 'site_lighting', label: 'Adequate lighting and visibility', group: 'Site conditions' },
     { key: 'site_hazards', label: 'Hazards identified (moving equipment, open hatches, stacking)', group: 'Site conditions' },
-    { key: 'eq_ready', label: 'Assigned equipment present and functional', group: 'Equipment readiness' },
+    { key: 'eq_ready', label: 'Required equipment present and functional', group: 'Equipment readiness' },
     { key: 'eq_calibration', label: 'Calibration of measuring equipment is valid', group: 'Equipment readiness' },
     { key: 'eq_device', label: 'Field device charged / power bank available', group: 'Equipment readiness' },
   );

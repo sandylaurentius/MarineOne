@@ -174,7 +174,7 @@ function FieldJobCard({ job, now }: { job: Job; now: number }) {
             )}
           </p>
           <p className="mt-0.5 inline-flex items-center gap-1">
-            <Camera className="h-3 w-3" /> {evid.length} evidence item{evid.length === 1 ? '' : 's'}
+            <Camera className="h-3 w-3" /> {`${evid.length} evidence item${evid.length === 1 ? '' : 's'}`}
           </p>
         </div>
         <div className="text-2xs text-ink-muted">

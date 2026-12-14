@@ -113,7 +113,7 @@ export default function Integrations() {
           <select className="select w-auto" value={system} onChange={(e) => setSystem(e.target.value)} aria-label="System">
             <option value="">All systems</option>
             {SYSTEMS.map((s) => (
-              <option key={s.key}>{s.key}</option>
+              <option key={s.key} value={s.key}>{s.key}</option>
             ))}
           </select>
           <select className="select w-auto" value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">

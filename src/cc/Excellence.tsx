@@ -265,28 +265,30 @@ export default function Excellence() {
           {eq.length === 0 ? (
             <p className="p-4 text-xs text-ink-muted">All calibrated instruments are valid for more than 30 days.</p>
           ) : (
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Tag</th>
-                  <th>Instrument</th>
-                  <th>Branch</th>
-                  <th>Due</th>
-                </tr>
-              </thead>
-              <tbody>
-                {eq.slice(0, 10).map(({ e, days }) => (
-                  <tr key={e.id}>
-                    <td className="num text-xs font-semibold">{e.tag}</td>
-                    <td className="text-xs">{e.name}</td>
-                    <td className="text-xs">{db.branches[e.branchId]?.code}</td>
-                    <td className="text-xs">
-                      <Badge tone={days < 0 ? 'red' : 'amber'}>{days < 0 ? `Expired ${Math.ceil(-days)} d ago` : `in ${Math.ceil(days)} d`}</Badge> <span className="text-ink-muted">{fmtDate(e.calibrationDue)}</span>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Tag</th>
+                    <th>Instrument</th>
+                    <th>Branch</th>
+                    <th>Due</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {eq.slice(0, 10).map(({ e, days }) => (
+                    <tr key={e.id}>
+                      <td className="num text-xs font-semibold">{e.tag}</td>
+                      <td className="text-xs">{e.name}</td>
+                      <td className="text-xs">{db.branches[e.branchId]?.code}</td>
+                      <td className="text-xs">
+                        <Badge tone={days < 0 ? 'red' : 'amber'}>{days < 0 ? `Expired ${Math.ceil(-days)} d ago` : `in ${Math.ceil(days)} d`}</Badge> <span className="text-ink-muted">{fmtDate(e.calibrationDue)}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       </div>

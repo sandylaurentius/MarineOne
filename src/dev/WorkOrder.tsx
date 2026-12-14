@@ -8,6 +8,7 @@ import { fmtCoord, fmtDateTime, fmtNum } from '@/lib/format';
 import { Badge, Card, KV, ProgressBar, StatusBadge } from '@/ui/kit';
 import { Modal } from '@/ui/Modal';
 import { toast } from '@/ui/toast';
+import { EVIDENCE_LABEL } from '@/api/validation';
 import { useDevUser, useWorkOrder } from './common';
 import { MissingJob, jobSteps, nextStepFor, servicesOf, useLocalEval, useServices } from './bits';
 
@@ -168,7 +169,13 @@ export default function WorkOrder() {
                   ))}
                 </ul>
                 <p className="mt-1.5 text-2xs text-ink-muted">
-                  Required evidence: {s.requiredEvidence.map((r) => `${r.category.replace('_', ' ')} ×${r.min}`).join(', ')}
+                  Required evidence:{' '}
+                  {s.requiredEvidence.map((r, i) => (
+                    <span key={r.category}>
+                      {i > 0 && ', '}
+                      {EVIDENCE_LABEL[r.category]} ×{r.min}
+                    </span>
+                  ))}
                   {s.labRequired ? ' · laboratory analysis required' : ''}
                 </p>
               </div>

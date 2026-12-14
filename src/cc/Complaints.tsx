@@ -76,7 +76,7 @@ export default function Complaints() {
         <select className="select w-auto" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
           {COMPLAINT_CATEGORIES.map((c) => (
-            <option key={c.value}>{c.value}</option>
+            <option key={c.value} value={c.value}>{c.value}</option>
           ))}
         </select>
         <SearchInput value={q} onChange={setQ} placeholder="Ticket, subject, customer, Job ID" className="w-full sm:ml-auto sm:w-64" />
@@ -155,7 +155,7 @@ function TicketPanel({ c, onBack }: { c: Complaint; onBack?: () => void }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="num text-sm font-semibold text-ocean">{c.ticketNo}</span>
           <ComplaintStatus c={c} />
-          <Badge tone={PRIORITY_TONE[c.priority]}>{c.priority} priority</Badge>
+          <Badge tone={PRIORITY_TONE[c.priority]}>{`${c.priority} priority`}</Badge>
           {c.escalated && <Badge tone="red">Escalated {c.escalatedAt ? fmtDateTime(c.escalatedAt) : ''}</Badge>}
         </div>
         <h2 className="mt-1 font-heading text-[16px] font-semibold text-navy">{c.subject}</h2>
@@ -321,15 +321,15 @@ function LogComplaint({ open, onClose, onCreated }: { open: boolean; onClose: ()
         <Field label="Category" required>
           <select className="select" value={category} onChange={(e) => setCategory(e.target.value as ComplaintCategory)}>
             {COMPLAINT_CATEGORIES.map((c) => (
-              <option key={c.value}>{c.value}</option>
+              <option key={c.value} value={c.value}>{c.value}</option>
             ))}
           </select>
         </Field>
         <Field label="Priority" hint={`Response ${sla.response} h · resolution ${sla.resolution} h`}>
           <select className="select" value={priority} onChange={(e) => setPriority(e.target.value as Complaint['priority'])}>
-            <option>Low</option>
-            <option>Medium</option>
-            <option>High</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
           </select>
         </Field>
         <Field label="Subject" required className="sm:col-span-2">

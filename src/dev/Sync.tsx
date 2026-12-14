@@ -33,7 +33,7 @@ export default function SyncCenter() {
         <div className="min-w-0 flex-1">
           <p className="font-heading text-[15px] font-semibold text-navy">{state}</p>
           <p className="text-xs text-ink-muted">
-            {s.queue.length} pending ({kb.toLocaleString('en-US')} KB) · last sync {s.lastSyncAt ? fmtRelative(s.lastSyncAt) : 'never'} · device {s.deviceId}
+            {`${s.queue.length} pending (${kb.toLocaleString('en-US')} KB) · last sync ${s.lastSyncAt ? fmtRelative(s.lastSyncAt) : 'never'} · device ${s.deviceId}`}
           </p>
         </div>
         <button

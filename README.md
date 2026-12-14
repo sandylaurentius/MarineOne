@@ -10,7 +10,7 @@ A working prototype of an integrated marine Testing, Inspection and Certificatio
 | **SIM Customer Portal** | Customers: request, track, download, raise issues | `#/sim` |
 | **DEV Field Application** | Surveyors on a phone or tablet: *Capture in the Field. Verify with Confidence. Deliver Faster.* | `#/dev` |
 
-Everything runs in the browser. There is no server, database, API key or paid service.
+Everything runs in the browser. There is no server, database, API key or paid service. The interface is available in English and Bahasa Indonesia (see [Language](#language-english-and-bahasa-indonesia)).
 
 > **Prototype notice.** All customers, vessels, people, prices, laboratory results and transactions are fictional demo data. The integrations with eProject, SIMLAB, e-Certificate, ERP Pranata, the AIS feed and INATRADE are **simulated inside the browser**. Nothing connects to SUCOFINDO or government systems. Generated PDFs carry a "NOT A VALID DOCUMENT" watermark, and virtual-account numbers are marked "DEMO – DO NOT PAY".
 
@@ -70,7 +70,7 @@ The preview serves the build at http://localhost:4173. On first load the app see
 - **B4 Documents & invoices**
 - **B5 Complaints with SLA**
 
-Customers see only their own orders and QA-approved documents.
+Customers see only their own orders and QA-approved documents. Below 1024 px wide (phones, tablets in portrait) the portal uses a bottom tab bar; from 1024 px the tabs sit in the header.
 
 **DEV Field Application** (`#/dev/…`)
 - Phone layout with a bottom tab bar. Tablet landscape shows split screens, with Save draft and Submit always visible.
@@ -156,11 +156,30 @@ The job is for MV Borneo Pride at Taboneo anchorage, B/L 50,250 MT. The initial 
 
 ### Resetting the demo
 
-**Reset demo data** is on the entry page, in the Demo guide, and in CC → Settings → Demo data. It asks for confirmation and offers two starting points:
+**Reset demo data** is on the entry page (from 1024 px wide), in the Demo guide, and in CC → Settings → Demo data. It asks for confirmation and offers two starting points:
 - **Order already submitted:** MO-2027-000128 waits in the Order Hub as New Order.
 - **Clean start:** no featured order yet. Submitting it live from the SIM portal gives it Job ID MO-2027-000128.
 
 The seeded data is deterministic. Job IDs, invoices, payments and laboratory results are the same whatever time of day you reset; only the timestamps move with the clock.
+
+## Language: English and Bahasa Indonesia
+
+Every screen can be shown in English or Bahasa Indonesia. Use the **EN | ID** switch in the header of each app and of the entry, sign-in, verification and demo-guide pages; on a phone it is under **Language** in the user menu. The browser remembers the choice (`localStorage` key `mo.lang`) and applies it to every open tab. English is the default.
+
+Translated:
+- labels, menus, buttons, statuses, table headings, messages, notifications, validation errors and empty states;
+- dates, month and weekday names, durations ("2 hari 4 jam"), relative times ("5 mnt lalu") and compact amounts ("Rp 230.1 jt").
+
+Left as they are, in both languages:
+- what people type and what the demo data contains: names, companies, vessels, cargo descriptions, findings, complaint and chat messages, notes;
+- codes and numbers: Job IDs, document and container numbers, ISO and SOP references, units;
+- product and system names: Command Center, Order Hub, SIM, DEV, eProject, SIMLAB, ERP Pranata, e-Certificate, INATRADE;
+- the titles of official documents ("Certificate of Analysis", "Report of Inspection", "Equipment Interchange Receipt") and the generated PDFs, which stay in English so that the screen matches the document;
+- number notation: a point for decimals and a comma for thousands (1,234.5) in both languages.
+
+How it works: the screens are written in English. When Indonesian is selected, `src/i18n/runtime.ts` loads the dictionary `src/i18n/id.json` (about 3,000 entries; a separate download of about 67 kB gzip that the PWA caches for offline use). It then translates the page text and the `placeholder`, `title`, `aria-label` and `alt` attributes as they appear. Entries are keyed by the exact English text. `{0}`, `{1}` mark parts that change, such as counts or names. What people type into inputs and text areas, code blocks and anything marked `data-no-translate` are left alone. Records are always stored in English, so switching language never changes saved data, a filter value or a PDF.
+
+To translate a new string, add `"English text": "Teks Indonesia"` to `src/i18n/id.json`. A string without an entry appears in English.
 
 ## How it works
 
@@ -178,6 +197,7 @@ src/
   data/       types, checklists, service forms, seed generator, map data
   cc/ sim/ dev/  the three applications
   pages/      entry, demo login, demo guide, verification page
+  i18n/       language switch, Indonesian dictionary and the on-screen translator
   ui/         shared components (diagram, timeline, evidence, documents, toasts)
   pdf/        PDF builders
   lib/        clock, formatting, draft survey calculation, simulated hydrostatics, SHA-256
@@ -206,6 +226,7 @@ tests/e2e/    browser checks (Playwright scripts)
 - **Same-officer laboratory verification** is allowed for convenience, and the COA says so. Production should enforce four-eyes verification.
 - **Portal share** counts orders submitted through SIM. It does not measure how many jobs customers actually track on the portal, and no target is set for it.
 - **ROI signatures are recorded, not verified.** Marine One stores which wet-ink signatures operations ticked and the uploaded scan; it cannot check that a handwritten signature is genuine. The default list of signing parties (surveyor, master, shipper, buyer) is an assumption and can be edited per ROI. Scans over 1.5 MB keep only their file name in demo mode.
+- **Indonesian wording has not been reviewed.** The dictionary was written for this prototype and has not been checked by a professional translator or against SUCOFINDO's own Indonesian terminology. Screens added later without dictionary entries appear in English.
 - **PDF fonts:** the PDFs use the standard PDF fonts, so characters outside Western European Latin (e.g. Δ, Σ) are written out ("Delta", "Sum").
 - **Browser coverage:** tested only in Chromium, at 1440×900, 1024×768 and 390×844. Safari, Firefox and physical devices have not been tested.
 
@@ -215,10 +236,12 @@ tests/e2e/    browser checks (Playwright scripts)
 npm test
 ```
 
-There are 15 unit tests:
+There are 44 unit tests:
 - draft survey calculation;
 - seed consistency, including a check that the seed does not depend on the time of day;
-- the SHA-256 fallback, checked against Node's crypto.
+- the SHA-256 fallback, checked against Node's crypto;
+- dispatch candidate ordering, complaint resolution and the ROI workflow;
+- the translator: exact matches, variable parts, plurals, guards against wrong partial matches, and a check of every dictionary entry.
 
 ```bash
 npm run typecheck
@@ -252,7 +275,7 @@ node tests/e2e/draft-survey.cjs
 node tests/e2e/secondary.cjs
 ```
 
-Screenshots and downloaded PDFs go to `test-results/`. Set `BASE` to test another address. Latest results:
+Screenshots and downloaded PDFs go to `test-results/`. Set `BASE` to test another address. The checks select elements by their English text, so run them with the language set to English (the default). Latest results:
 
 | Check | Result |
 | --- | --- |

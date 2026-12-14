@@ -6,6 +6,7 @@ import { useDb } from '@/ui/hooks';
 import { BrandLockup } from '@/ui/Logo';
 import { KV } from '@/ui/kit';
 import { fmtDateTime, fmtIDR } from '@/lib/format';
+import { LangToggle } from '@/i18n/LangToggle';
 
 type Result = { ok: boolean; kind: string; title: string; items: [string, string][]; note?: string } | null;
 
@@ -84,9 +85,12 @@ export default function Verify() {
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-5 py-3">
           <BrandLockup app="Document verification" />
-          <Link to="/" className="text-xs font-semibold text-ocean hover:underline">
-            Marine One home
-          </Link>
+          <div className="flex items-center gap-3">
+            <LangToggle />
+            <Link to="/" className="text-xs font-semibold text-ocean hover:underline">
+              Marine One home
+            </Link>
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-3xl px-5 py-8">

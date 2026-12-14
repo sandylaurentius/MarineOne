@@ -57,7 +57,7 @@ export default function Vessels() {
         <select className="select w-auto" value={type} onChange={(e) => setType(e.target.value)} aria-label="Vessel type">
           <option value="">All types</option>
           {TYPES.map((t) => (
-            <option key={t}>{t}</option>
+            <option key={t} value={t}>{t}</option>
           ))}
         </select>
         <div className="flex flex-wrap gap-1.5">

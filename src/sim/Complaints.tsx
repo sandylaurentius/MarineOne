@@ -120,7 +120,7 @@ function TicketDetail({ c, onBack }: { c: Complaint; onBack?: () => void }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="num text-sm font-semibold text-ocean">{c.ticketNo}</span>
           <ComplaintStatus c={c} />
-          <Badge tone={PRIORITY_TONE[c.priority]}>{c.priority} priority</Badge>
+          <Badge tone={PRIORITY_TONE[c.priority]}>{`${c.priority} priority`}</Badge>
           {c.escalated && <Badge tone="red">Escalated</Badge>}
         </div>
         <h2 className="mt-1 font-heading text-[16px] font-semibold text-navy">{c.subject}</h2>
@@ -249,9 +249,9 @@ function NewComplaint({ open, onClose, onCreated, jobs, defaultJob }: { open: bo
         </Field>
         <Field label="Priority" hint={`Response within ${sla.response} h · resolution within ${sla.resolution} h`}>
           <select className="select" value={priority} onChange={(e) => setPriority(e.target.value as Complaint['priority'])}>
-            <option>Low</option>
-            <option>Medium</option>
-            <option>High</option>
+            <option value="Low">Low</option>
+            <option value="Medium">Medium</option>
+            <option value="High">High</option>
           </select>
         </Field>
         <Field label="Subject" required className="sm:col-span-2">

@@ -32,6 +32,7 @@ import { fmtWeekdayDate, fmtTime } from '@/lib/format';
 import { CCUserContext } from './common';
 import { Navigate } from 'react-router-dom';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
+import { LangToggle } from '@/i18n/LangToggle';
 
 interface NavItem {
   to: string;
@@ -118,7 +119,7 @@ export default function CCLayout() {
                 <NavLink
                   key={it.to}
                   to={it.to}
-                  title={narrow && !mobile ? it.label : undefined}
+                  title={it.label}
                   className={({ isActive }) =>
                     clsx('relative mx-2 flex items-center gap-2.5 rounded-md text-[13px] font-medium transition-colors', narrow && !mobile ? 'justify-center px-0 py-2.5' : 'px-2.5 py-2', isActive ? 'bg-white/10 text-white' : 'text-white/70 hover:bg-white/5 hover:text-white')
                   }
@@ -173,6 +174,7 @@ export default function CCLayout() {
             <GlobalSearch />
             <div className="ml-auto flex items-center gap-1.5">
               <DemoClock />
+              <LangToggle className="hidden sm:inline-flex" />
               <NotificationBell user={user} app="cc" />
               <RoleSwitcher user={user} app="cc" />
             </div>

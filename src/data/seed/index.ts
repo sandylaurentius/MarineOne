@@ -70,6 +70,7 @@ import { stageFor } from './drafts';
 import { summarizeSurvey } from '@/lib/draftSurvey';
 import { SCHEMA_VERSION } from '@/store/db';
 import { fmtDateTime } from '@/lib/format';
+import { withLang } from '@/i18n/lang';
 
 const iso = (ms: number) => new Date(ms).toISOString();
 
@@ -109,7 +110,12 @@ export function emptyDb(): Collections {
   return out as unknown as Collections;
 }
 
+/** Demo records are generated in English whatever the display language; the UI translates them on display. */
 export function generateSeed(mode: DbMeta['demoMode'] = 'presubmitted'): ServerDB {
+  return withLang('en', () => buildSeed(mode));
+}
+
+function buildSeed(mode: DbMeta['demoMode']): ServerDB {
   const realNow = Date.now();
   const offset = computeAnchorOffset(realNow);
   setClockOffset(offset);

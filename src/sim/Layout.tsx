@@ -9,6 +9,7 @@ import { RoleSwitcher } from '@/ui/RoleSwitcher';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { useMediaQuery } from '@/ui/hooks';
 import { SimUserContext } from './common';
+import { LangToggle } from '@/i18n/LangToggle';
 
 const NAV = [
   { to: '/sim', label: 'Dashboard', short: 'Home', icon: LayoutDashboard, end: true },
@@ -21,7 +22,8 @@ const NAV = [
 export default function SimLayout() {
   const user = useSessionUser('sim');
   const loc = useLocation();
-  const mobile = useMediaQuery('(max-width: 767px)');
+  // Below lg the portal uses the bottom tab bar: the top navigation does not fit beside the brand and user menu.
+  const mobile = useMediaQuery('(max-width: 1023px)');
   const customer = useStore((s) => (user?.customerId ? s.db?.customers[user.customerId] : undefined));
   if (!user || APP_OF_ROLE[user.role] !== 'sim') return <Navigate to={`/login?app=sim&next=${encodeURIComponent(loc.pathname)}`} replace />;
   if (!customer) return <div className="p-6 text-sm text-ink-muted">Customer account not found for {user.name}.</div>;
@@ -35,17 +37,17 @@ export default function SimLayout() {
             {!mobile && (
               <nav className="ml-4 flex h-full items-stretch gap-1">
                 {NAV.map((n) => (
-                  <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => clsx('inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-[13px] font-medium transition-colors', isActive ? 'border-ocean text-navy' : 'border-transparent text-ink-soft hover:text-navy')}>
+                  <NavLink key={n.to} to={n.to} end={n.end} title={n.label} className={({ isActive }) => clsx('inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-2 text-[13px] font-medium transition-colors xl:px-3', isActive ? 'border-ocean text-navy' : 'border-transparent text-ink-soft hover:text-navy')}>
                     <n.icon className="h-4 w-4" />
-                    <span className="hidden lg:inline">{n.label}</span>
-                    <span className="lg:hidden">{n.short}</span>
+                    {n.short}
                   </NavLink>
                 ))}
               </nav>
             )}
             <div className="ml-auto flex items-center gap-2">
+              <LangToggle className="hidden sm:inline-flex" />
               <NotificationBell user={user} app="sim" />
-              <RoleSwitcher user={user} app="sim" />
+              <RoleSwitcher user={user} app="sim" nameClassName="hidden md:block lg:hidden xl:block" />
             </div>
           </div>
         </header>

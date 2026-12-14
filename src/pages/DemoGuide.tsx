@@ -9,6 +9,7 @@ import { BrandLockup } from '@/ui/Logo';
 import { ResetDemoButton } from '@/ui/ResetDemo';
 import { Badge, StatusBadge } from '@/ui/kit';
 import { requiredEvidence } from '@/api/validation';
+import { LangToggle } from '@/i18n/LangToggle';
 
 interface Step {
   app: 'SIM' | 'CC' | 'DEV';
@@ -145,6 +146,7 @@ export default function DemoGuide() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3">
           <BrandLockup app="Demo guide" />
           <div className="flex items-center gap-2">
+            <LangToggle />
             <Link to="/" className="btn btn-ghost">
               Entry page
             </Link>
