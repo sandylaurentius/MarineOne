@@ -236,12 +236,12 @@ tests/e2e/    browser checks (Playwright scripts)
 npm test
 ```
 
-There are 44 unit tests:
+There are 47 unit tests:
 - draft survey calculation;
 - seed consistency, including a check that the seed does not depend on the time of day;
 - the SHA-256 fallback, checked against Node's crypto;
 - dispatch candidate ordering, complaint resolution and the ROI workflow;
-- the translator: exact matches, variable parts, plurals, guards against wrong partial matches, and a check of every dictionary entry.
+- the translator: exact matches, variable parts, plurals, lists, guards against wrong partial matches, and a check of every dictionary entry.
 
 ```bash
 npm run typecheck

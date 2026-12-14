@@ -63,6 +63,16 @@ describe('createTranslator', () => {
     expect(t.text('Report of Inspection downloaded')).toBe('Report of Inspection diunduh');
   });
 
+  it('only fills time patterns such as "{0} left" with a duration', () => {
+    const t = createTranslator({ '{0} left': 'sisa {0}', 'overdue {0}': 'terlambat {0}', 'due in {0}': 'dalam {0}' });
+    expect(t.text('50m left')).toBe('sisa 50m');
+    expect(t.text('overdue 2h 5m')).toBe('terlambat 2h 5m');
+    expect(t.text('due in 3 hari 2 jam')).toBe('dalam 3 hari 2 jam');
+    // Damage remarks end in "left" too; without a duration they stay as typed.
+    expect(t.text('Dent, front left')).toBe('Dent, front left');
+    expect(t.text('Hatch cover overdue inspection')).toBe('Hatch cover overdue inspection');
+  });
+
   it('translates the parts of joined text, outermost separator first', () => {
     const t = createTranslator({ Survey: 'Survei', Open: 'Terbuka', 'Container Survey': 'Survei Kontainer', 'Tanjung Priok – Container Terminal 3': 'Tanjung Priok – Terminal Kontainer 3' });
     expect(t.text('Survey · Open')).toBe('Survei · Terbuka');
@@ -89,6 +99,31 @@ describe('createTranslator', () => {
     );
     expect(t.text('→ Taboneo Anchorage')).toBe('→ Area Labuh Taboneo');
     expect(t.text('30 cm × 27 cm × depth 4 cm')).toBe('30 cm × 27 cm × kedalaman 4 cm');
+  });
+
+  it('prefers joined text whose parts all have entries over a pattern spanning the separator', () => {
+    const t = createTranslator({
+      'Competent for all requested services': 'Kompeten untuk semua layanan yang diminta',
+      'Same branch': 'Cabang yang sama',
+      '{0} · {1} branch': '{0} · cabang {1}',
+    });
+    expect(t.text('Competent for all requested services · Same branch')).toBe('Kompeten untuk semua layanan yang diminta · Cabang yang sama');
+    // The pattern still serves branch names the dictionary does not know.
+    expect(t.text('Budi Santoso · Banjarmasin branch')).toBe('Budi Santoso · cabang Banjarmasin');
+  });
+
+  it('translates a list in a slot only when every item has an entry', () => {
+    const t = createTranslator({
+      'Gross sample mass': 'Massa sampel bruto',
+      'Sample seal numbers': 'Nomor segel sampel',
+      'no complete tank gauging': 'pengukuran tangki belum lengkap',
+      '{0} field(s) missing: {1}{2}': '{0} isian belum ada: {1}{2}',
+      Open: 'Terbuka',
+    });
+    expect(t.text('2 field(s) missing: Gross sample mass, Sample seal numbers…')).toBe('2 isian belum ada: Massa sampel bruto, Nomor segel sampel…');
+    expect(t.text('1 field(s) missing: Gross sample mass; no complete tank gauging')).toBe('1 isian belum ada: Massa sampel bruto; pengukuran tangki belum lengkap');
+    // A comma inside prose is not a list: nothing is translated piecemeal.
+    expect(t.text('Open, then close the hatch')).toBe('Open, then close the hatch');
   });
 
   it('passes through text without letters or without an entry', () => {

@@ -3,10 +3,11 @@
  *
  * Keys are the English text exactly as the code renders it. A key may contain numbered slots ({0}, {1}) for the
  * values a template inserts; the matching value is translated too when the dictionary knows it. Lookup order:
- * the exact text, the text without surrounding punctuation, slot patterns, then the parts of a text joined by
- * " · ", " | ", " • ", " + ", " – ", ": " or " × " (outermost first; the longest run of parts the dictionary knows
- * is taken whole, so "Draft Survey (Initial + Final)" survives a " + " split). Text with no entry is returned
- * unchanged.
+ * the exact text, the text without surrounding punctuation, joined text whose every part has an exact entry
+ * (lists joined by ", " or "; " included), slot patterns, then the parts of a text joined by " · ", " | ", " • ",
+ * " + ", " – ", ": " or " × " (outermost
+ * first; the longest run of parts the dictionary knows is taken whole, so "Draft Survey (Initial + Final)"
+ * survives a " + " split). Text with no entry is returned unchanged.
  *
  * Patterns with little literal text of their own (such as "{0} left") would otherwise match whole sentences that
  * people typed; their slots refuse running prose unless the dictionary knows the value.
@@ -31,6 +32,8 @@ interface Pattern {
   suffixes: number[];
   /** The count in front of a pluralised word ("{0} tier{1}") must be a number. */
   count: number | null;
+  /** "{0} left" and the like: the slot must be a duration ("2h 5m"), so "Dent, front left" stays as typed. */
+  timed: number | null;
   weight: number;
 }
 
@@ -40,8 +43,13 @@ const NUMBER = /^[-+]?\d[\d.,:/]*\s?%?$|^[A-Z][A-Z0-9]*(?:[-/][A-Z0-9]+)+$/;
 const WRAP = /^([\s·•–—\-([“"'→←]*)(.*?)([\s.,:;…?!*)\]”"'→]*)$/s;
 /** Separators from the outermost to the innermost: " · " joins whole facts, " – " often sits inside a name. */
 const SEPARATORS = [/(\s·\s)/, /(\s\|\s)/, /(\s•\s)/, /(\s\+\s)/, /(\s[–—]\s)/, /(:\s)/, /(\s×\s)/];
+/** Also lists ("A, B; C"), but only where every item has an entry: prose is full of commas. */
+const PART_SEPARATORS = [...SEPARATORS, /(;\s)/, /(,\s)/];
 /** "{0} days" and the like: the slot is a count, so "last 90 days" is not "{0} days" with "last 90". */
 const COUNT = /^\{(\d+)\} (?:days|hours|minutes|jobs|invoices|messages|items|boxes|photos|vessels|parties|tiers|alerts|records|certificates|samples|containers)$/;
+/** Patterns whose only slot is a remaining or elapsed time; damage locations and notes end in "left" too. */
+const TIMED = /^(?:\{(\d+)\} left|overdue \{(\d+)\}|due in \{(\d+)\})$/;
+const DURATION = /^[-<~]?\s?\d/;
 /** Function words of running text (English and Indonesian); UI values in slots hardly ever contain them. */
 const PROSE =
   /(?:^|\s)(?:the|a|an|is|are|was|were|to|of|on|not|we|our|you|your|please|but|with|for|from|this|that|has|have|had|will|can|should|The|We|Our|Please|This|yang|di|ke|dari|untuk|dengan|ini|itu|tidak|sudah|belum|mohon|kami|saya|akan|pada|Mohon|Kami|Saya)(?=$|[\s,.;:!?)])/;
@@ -83,7 +91,9 @@ export function createTranslator(dict: Record<string, string>): Translator {
     const lead = /^\{(\d+)\}/.exec(en);
     const counted = COUNT.exec(en);
     const count = counted ? Number(counted[1]) : suffixes.length && lead ? Number(lead[1]) : null;
-    patterns.push({ re: new RegExp(`^${src}$`, 's'), to: id, slots, needle, numeric: letters < 4, guarded: letters < 12, suffixes, count, weight: literal.length });
+    const t = TIMED.exec(en);
+    const timed = t ? Number(t[1] ?? t[2] ?? t[3]) : null;
+    patterns.push({ re: new RegExp(`^${src}$`, 's'), to: id, slots, needle, numeric: letters < 4, guarded: letters < 12, suffixes, count, timed, weight: literal.length });
   }
   patterns.sort((a, b) => b.weight - a.weight);
 
@@ -98,6 +108,7 @@ export function createTranslator(dict: Record<string, string>): Translator {
       if (p.numeric && values.some((v) => v && !NUMBER.test(v.trim()))) continue;
       if (p.suffixes.some((k) => !/^(?:s|es)?$/.test(values[p.slots.indexOf(k)] ?? ''))) continue;
       if (p.count !== null && !NUMBER.test((values[p.slots.indexOf(p.count)] ?? '').trim())) continue;
+      if (p.timed !== null && !DURATION.test((values[p.slots.indexOf(p.timed)] ?? '').trim())) continue;
       if (p.guarded && values.some((v) => v && PROSE.test(v) && lookup(v, depth + 1) === null)) continue;
       const bySlot = new Map<number, string>();
       p.slots.forEach((slot, i) => bySlot.set(slot, values[i] ?? ''));
@@ -109,8 +120,8 @@ export function createTranslator(dict: Record<string, string>): Translator {
     return null;
   };
 
-  /** Exact entry, entry without surrounding punctuation, or a slot pattern. */
-  function lookup(text: string, depth: number): string | null {
+  /** Exact entry, allowing surrounding whitespace and punctuation; never a pattern. */
+  function known(text: string): string | null {
     const lead = /^\s*/.exec(text)![0];
     const trail = /\s*$/.exec(text.slice(lead.length))![0];
     const core = text.slice(lead.length, text.length - trail.length);
@@ -122,6 +133,39 @@ export function createTranslator(dict: Record<string, string>): Translator {
       const inner = exact.get(w[2]);
       if (inner !== undefined) return lead + w[1] + inner + w[3] + trail;
     }
+    return null;
+  }
+
+  /**
+   * Joined text whose every part has an exact entry (parts may split again at inner separators). This beats a
+   * slot pattern spanning the separator: "{0} · {1} branch" must not turn "… · Same branch" into "… · cabang Same".
+   */
+  function knownParts(core: string, level: number): string | null {
+    for (let i = level; i < PART_SEPARATORS.length; i++) {
+      const parts = core.split(PART_SEPARATORS[i]);
+      if (parts.length < 3) continue;
+      const out: string[] = [];
+      for (let a = 0; a < parts.length; a++) {
+        const t = a % 2 ? parts[a] : known(parts[a]) ?? knownParts(parts[a], i + 1);
+        if (t === null) return null;
+        out.push(t);
+      }
+      return out.join('');
+    }
+    return null;
+  }
+
+  /** Exact entry, entry without surrounding punctuation, known parts, or a slot pattern. */
+  function lookup(text: string, depth: number): string | null {
+    const hit = known(text);
+    if (hit !== null) return hit;
+    const lead = /^\s*/.exec(text)![0];
+    const trail = /\s*$/.exec(text.slice(lead.length))![0];
+    const core = text.slice(lead.length, text.length - trail.length);
+    if (!core || !/[A-Za-z]/.test(core)) return null;
+    const split = knownParts(core, 0);
+    if (split !== null) return lead + split + trail;
+    const w = WRAP.exec(core);
     const viaP = viaPattern(core, depth);
     if (viaP !== null) return lead + viaP + trail;
     if (w && (w[1] || w[3]) && /[A-Za-z]/.test(w[2])) {
