@@ -151,7 +151,7 @@ The job is for MV Borneo Pride at Taboneo anchorage, B/L 50,250 MT. The initial 
 - **Offline-first:** DEV → Sync centre → Offline mode. Keep working; on reconnect, items upload in their original order.
 - **SOS:** DEV → SOS sends nothing outside the app. The alert reaches CC → Survey Operations → SOS, where it is acknowledged and resolved.
 - **Integration outage:** CC → Integrations → simulate an eProject outage. Messages queue, and when the service is restored they are retried.
-- **Complaints with SLA:** SIM → Support → raise a complaint; CC → Complaints → reply.
+- **Complaints with SLA:** SIM → Support → raise a complaint; CC → Complaints → reply, or resolve with an internal note. The customer sees only that the ticket is resolved, then closes or re-opens it.
 - **Verification page:** `#/verify` accepts a certificate or report verification code, or an invoice number (for example `INV/MO/2027/12/00101`).
 
 ### Resetting the demo
@@ -259,7 +259,7 @@ Screenshots and downloaded PDFs go to `test-results/`. Set `BASE` to test anothe
 | Smoke | 49 routes |
 | Featured flow | 17 checkpoints, covering the 20 guide steps plus the blocked-approval case |
 | Draft survey flow | 13 checkpoints |
-| Secondary features | 13 checkpoints: reset, SIM order, integration outage, complaints, offline SOS, verification, demo guide |
+| Secondary features | 15 checkpoints: reset, SIM order, integration outage, complaints (reply, internal resolution, close), offline SOS, verification, demo guide |
 
 All four passed with zero console errors.
 

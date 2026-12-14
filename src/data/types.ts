@@ -633,7 +633,7 @@ export interface Complaint {
   escalatedAt?: ISO;
   attachments: Attachment[];
   messages: ComplaintMessage[];
-  rootCause?: string;
+  /** Internal resolution note, shown in the Command Center only and never to the customer. */
   resolution?: string;
 }
 

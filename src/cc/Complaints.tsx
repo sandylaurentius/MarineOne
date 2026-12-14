@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { AlertTriangle, CheckCircle2, Clock, MessageSquarePlus, MessageSquareWarning, Paperclip, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock, EyeOff, MessageSquarePlus, MessageSquareWarning, Paperclip, Send } from 'lucide-react';
 import type { Attachment, Complaint, ComplaintCategory } from '@/data/types';
 import { COMPLAINT_CATEGORIES, SLA_BY_PRIORITY, addComplaintMessage, closeComplaint, createComplaint, resolveComplaint } from '@/api/complaints';
 import { customerJobs } from '@/api/access';
@@ -135,7 +135,6 @@ function TicketPanel({ c, onBack }: { c: Complaint; onBack?: () => void }) {
   const [text, setText] = useState('');
   const [att, setAtt] = useState<Attachment>();
   const [resolveOpen, setResolveOpen] = useState(false);
-  const [rootCause, setRootCause] = useState('');
   const [resolution, setResolution] = useState('');
   const cust = db.customers[c.customerId];
   const job = c.jobId ? db.jobs[c.jobId] : undefined;
@@ -176,9 +175,10 @@ function TicketPanel({ c, onBack }: { c: Complaint; onBack?: () => void }) {
         </div>
         {c.resolution && (
           <div className="mt-2 rounded-md border border-teal-200 bg-teal-50 p-2.5 text-xs text-teal-900">
-            <b>Root cause:</b> {c.rootCause}
-            <br />
-            <b>Resolution:</b> {c.resolution}
+            <p className="flex items-center gap-1 font-semibold">
+              <EyeOff className="h-3.5 w-3.5" /> Internal resolution note · not shown to the customer
+            </p>
+            <p className="mt-0.5 whitespace-pre-wrap">{c.resolution}</p>
           </div>
         )}
       </header>
@@ -222,26 +222,29 @@ function TicketPanel({ c, onBack }: { c: Complaint; onBack?: () => void }) {
         open={resolveOpen}
         onClose={() => setResolveOpen(false)}
         title={`Resolve ${c.ticketNo}`}
-        subtitle="The resolution is sent to the customer; root cause feeds the complaint-area analysis."
+        subtitle="The customer sees only that the ticket is resolved and can close or re-open it. This note stays internal."
         footer={
           <>
             <button className="btn btn-secondary" onClick={() => setResolveOpen(false)}>
               Cancel
             </button>
-            <button className="btn btn-primary" onClick={() => ok(() => resolveComplaint(actor, c.id, rootCause, resolution), 'Ticket resolved', 'The customer can accept & close or re-open it.') && setResolveOpen(false)}>
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                if (ok(() => resolveComplaint(actor, c.id, resolution), 'Ticket resolved', 'The customer can accept & close or re-open it.')) {
+                  setResolveOpen(false);
+                  setResolution('');
+                }
+              }}
+            >
               Resolve ticket
             </button>
           </>
         }
       >
-        <div className="space-y-3">
-          <Field label="Root cause" required hint="Internal: process step, system or behaviour that caused the issue">
-            <textarea className="textarea" rows={2} value={rootCause} onChange={(e) => setRootCause(e.target.value)} />
-          </Field>
-          <Field label="Resolution" required hint="What was done – visible to the customer">
-            <textarea className="textarea" rows={3} value={resolution} onChange={(e) => setResolution(e.target.value)} />
-          </Field>
-        </div>
+        <Field label="Resolution note" required hint="What was done. Internal – not shown to the customer">
+          <textarea className="textarea" rows={4} value={resolution} onChange={(e) => setResolution(e.target.value)} />
+        </Field>
       </Modal>
     </div>
   );

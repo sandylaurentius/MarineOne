@@ -85,16 +85,25 @@ export function addComplaintMessage(actor: Actor, id: string, text: string, atta
   });
 }
 
-export function resolveComplaint(actor: Actor, id: string, rootCause: string, resolution: string) {
+/** Resolves a ticket. The resolution note is an internal record for the complaint desk: the customer sees only
+ * the status change (a system line in the thread and a notification without the note). */
+export function resolveComplaint(actor: Actor, id: string, resolution: string) {
   requirePerm(actor, 'complaints');
   return commit((tx) => {
     const c = tx.must('complaints', id);
     assert(['open', 'in_progress'].includes(c.status), 'Ticket is not open');
-    assert(rootCause.trim().length >= 5 && resolution.trim().length >= 5, 'Root cause and resolution are required');
+    const note = resolution.trim();
+    assert(note.length >= 5, 'Resolution note is required (at least 5 characters)');
     const now = nowIso();
-    tx.patch('complaints', id, { status: 'resolved', resolvedAt: now, firstResponseAt: c.firstResponseAt ?? now, rootCause: rootCause.trim(), resolution: resolution.trim(), messages: [...c.messages, { id: uid('MSG'), authorId: actor.id, authorName: actor.name, side: 'sucofindo', text: `Resolved: ${resolution.trim()}`, at: now }] });
-    logAct(tx, actor, 'Complaint resolved', 'complaint', id, c.jobId, resolution.trim().slice(0, 100));
-    notifyTx(tx, { title: `${c.ticketNo} resolved`, body: resolution.trim().slice(0, 120), level: 'success', customerId: c.customerId, jobId: c.jobId, link: `/sim/complaints/${c.id}` });
+    tx.patch('complaints', id, {
+      status: 'resolved',
+      resolvedAt: now,
+      firstResponseAt: c.firstResponseAt ?? now,
+      resolution: note,
+      messages: [...c.messages, { id: uid('MSG'), authorId: 'system', authorName: 'Marine One', side: 'system', text: 'Marked as resolved by SUCOFINDO', at: now }],
+    });
+    logAct(tx, actor, 'Complaint resolved', 'complaint', id, c.jobId, note.slice(0, 100));
+    notifyTx(tx, { title: `${c.ticketNo} resolved`, body: 'Close the ticket if you are satisfied, or reply to re-open it.', level: 'success', customerId: c.customerId, jobId: c.jobId, link: `/sim/complaints/${c.id}` });
   });
 }
 

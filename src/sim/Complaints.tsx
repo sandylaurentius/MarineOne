@@ -139,15 +139,8 @@ function TicketDetail({ c, onBack }: { c: Complaint; onBack?: () => void }) {
         <div className="mt-2">
           <ComplaintSla c={c} />
         </div>
-        {c.resolution && (
-          <div className="mt-2 rounded-md border border-teal-200 bg-teal-50 p-2.5 text-xs text-teal-900">
-            <b>Resolution:</b> {c.resolution}
-            {c.rootCause && (
-              <span className="block">
-                <b>Root cause:</b> {c.rootCause}
-              </span>
-            )}
-          </div>
+        {c.status === 'resolved' && (
+          <p className="mt-2 rounded-md border border-teal-200 bg-teal-50 p-2.5 text-xs text-teal-900">SUCOFINDO has marked this ticket as resolved. Accept & close it, or send a reply to re-open it.</p>
         )}
       </header>
       <div className="flex-1 overflow-y-auto bg-canvas/60 p-4">
@@ -155,7 +148,7 @@ function TicketDetail({ c, onBack }: { c: Complaint; onBack?: () => void }) {
       </div>
       {c.status !== 'closed' ? (
         <div className="border-t border-line p-3">
-          <textarea className="textarea" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={c.status === 'resolved' ? 'Reply (or close the ticket if the resolution is accepted)…' : 'Write a message…'} />
+          <textarea className="textarea" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={c.status === 'resolved' ? 'Reply to re-open the ticket…' : 'Write a message…'} />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <label className="btn-ghost btn-sm cursor-pointer">
               <Paperclip className="h-3.5 w-3.5" /> {att ? att.name : 'Attach'}

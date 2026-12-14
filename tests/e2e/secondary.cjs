@@ -160,11 +160,35 @@ const queued = async (card) => {
       await cc.getByText(/inspection starts 22:40 WIB/).first().waitFor();
     });
 
+    const internalNote = 'Surveyor re-planned after shift change (E2E internal note).';
+    await step('8. CC complaint desk: resolve with an internal note (no root-cause field)', cc, async () => {
+      await as(cc, 'cc', 'u-ops-01', '#/cc/complaints');
+      await cc.getByText(subject).first().click();
+      await cc.getByRole('button', { name: /^Resolve$/ }).click();
+      const dialog = cc.getByRole('dialog');
+      await dialog.getByLabel(/Resolution note/).waitFor();
+      if (await dialog.getByText(/root cause/i).count()) throw new Error('Root cause field is still in the resolve dialog');
+      await dialog.getByLabel(/Resolution note/).fill(internalNote);
+      await shot(cc, '08-cc-resolve-internal-note');
+      await dialog.getByRole('button', { name: /Resolve ticket/ }).click();
+      await cc.getByText('Internal resolution note').first().waitFor({ timeout: 10000 });
+    });
+
+    await step('9. SIM: ticket shows Resolved but not the internal note → accept & close', cc, async () => {
+      await as(cc, 'sim', 'u-cus-nsl', '#/sim/complaints');
+      await cc.getByText(subject).first().click();
+      await cc.getByText(/marked this ticket as resolved/).first().waitFor();
+      if ((await cc.locator('body').innerText()).includes('E2E internal note')) throw new Error('Internal resolution note is visible in SIM');
+      await shot(cc, '09-sim-resolved-no-note');
+      await cc.getByRole('button', { name: /Accept & close/ }).click();
+      await cc.getByText(/Ticket closed/).first().waitFor({ timeout: 10000 });
+    });
+
     dev = await ctx.newPage();
     watch(dev, 'DEV');
     await dev.setViewportSize({ width: 390, height: 844 });
 
-    await step('8. DEV: offline mode → SOS queued first → back online → delivered', dev, async () => {
+    await step('10. DEV: offline mode → SOS queued first → back online → delivered', dev, async () => {
       await go(dev, '#/dev/sync');
       await dev.getByRole('switch', { name: /Offline mode/ }).click();
       await nav(dev, '#/dev/sos');
@@ -176,35 +200,35 @@ const queued = async (card) => {
       await dev.waitForTimeout(2400);
       await dev.mouse.up();
       await dev.getByText('SOS raised (demo)').first().waitFor();
-      await shot(dev, '08-dev-sos-offline');
+      await shot(dev, '10-dev-sos-offline');
       await nav(dev, '#/dev/sync');
       await dev.getByText('EMERGENCY SOS').first().waitFor();
-      await shot(dev, '08b-dev-sync-queue');
+      await shot(dev, '10b-dev-sync-queue');
       await dev.getByRole('switch', { name: /Offline mode/ }).click();
       // queue empties (the device log keeps a 'sent' line for the SOS)
       await dev.waitForFunction(() => /upload queue \(0\)/i.test(document.body.innerText), null, { timeout: 20000 });
-      await shot(dev, '08c-dev-sync-flushed');
+      await shot(dev, '10c-dev-sync-flushed');
     });
 
-    await step('9. CC SOS desk: acknowledge and resolve (no external message)', cc, async () => {
+    await step('11. CC SOS desk: acknowledge and resolve (no external message)', cc, async () => {
       await as(cc, 'cc', 'u-ops-01', '#/cc/operations?tab=sos');
       await cc.getByText('Budi Santoso').first().waitFor();
-      await shot(cc, '09-cc-sos');
+      await shot(cc, '11-cc-sos');
       await cc.getByRole('button', { name: /^Acknowledge$/ }).first().click();
       await cc.getByText('SOS acknowledged').first().waitFor();
       await cc.getByRole('button', { name: /Resolve/ }).first().click();
       await cc.getByText('SOS resolved').first().waitFor();
     });
 
-    await step('10. Verify page: demo certificate QR code resolves', cc, async () => {
+    await step('12. Verify page: demo certificate QR code resolves', cc, async () => {
       await go(cc, '#/verify');
       await cc.getByText('Try a demo certificate').first().waitFor();
       await cc.locator('button.font-mono').first().click();
       await cc.getByText(/genuine|valid/i).first().waitFor();
-      await shot(cc, '10-verify');
+      await shot(cc, '12-verify');
     });
 
-    await step('11. Verify page: invoice number resolves', cc, async () => {
+    await step('13. Verify page: invoice number resolves', cc, async () => {
       const inv = await cc.evaluate(async () => {
         const req = indexedDB.open('marine-one-demo');
         return await new Promise((res) => {
@@ -219,14 +243,14 @@ const queued = async (card) => {
       if (!/Invoice is genuine/.test(txt)) throw new Error('Invoice number did not verify');
     });
 
-    await step('12. Demo guide: "Go" signs in the persona and opens the step', cc, async () => {
+    await step('14. Demo guide: "Go" signs in the persona and opens the step', cc, async () => {
       await go(cc, '#/demo');
       const row = cc.locator('li', { hasText: 'Confirm the order' }).first();
       await row.waitFor();
       await row.getByRole('button', { name: /Go/ }).click();
       await cc.waitForURL(new RegExp(`#/cc/orders/${JID}`), { timeout: 10000 });
       await cc.getByText('Dimas Ardiansyah').first().waitFor();
-      await shot(cc, '12-demo-go');
+      await shot(cc, '14-demo-go');
     });
   } catch (e) {
     console.log('\nE2E FAILED at:', current);
