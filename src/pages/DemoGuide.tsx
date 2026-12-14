@@ -204,7 +204,7 @@ export default function DemoGuide() {
               </button>
             </div>
           </div>
-          <div className="mt-4 flex flex-wrap items-start gap-6">
+          <div className="scroll-thin mt-4 flex flex-wrap items-start gap-6 overflow-x-auto">
             <DeviceFrame frame="phone" w={390} h={844} scale={wide ? 0.68 : 0.6} label="Phone" icon={<Smartphone className="h-3.5 w-3.5" />} nonce={nonce} />
             <DeviceFrame frame="tablet" w={1024} h={768} scale={wide ? 0.68 : 0.55} label="Tablet landscape" icon={<Tablet className="h-3.5 w-3.5" />} nonce={nonce} />
           </div>

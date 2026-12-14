@@ -72,7 +72,7 @@ export default function OrderDetail({ tabDefault = 'overview' }: { tabDefault?: 
       />
       {tab === 'overview' && <Overview job={job} />}
       {tab === 'operations' && (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <FieldDataPanel db={db} job={job} />
           <Card title="Data completeness" subtitle="Same rules as the QA/QC approval gate" className="xl:sticky xl:top-[72px] xl:self-start">
             {['in_progress', 'revision', 'qa_review', 'lab_testing', 'certified', 'closed'].includes(job.status) ? <ValidationList items={qaEvaluation(db, job.id).items} /> : <p className="text-xs text-ink-muted">Available once the survey has started.</p>}
@@ -262,7 +262,7 @@ function Overview({ job }: { job: Job }) {
   const loc = db.locations[job.locationId];
   const sv = job.surveyorId ? db.users[job.surveyorId] : undefined;
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-4">
         <Card title="Order">
           <KV
@@ -290,71 +290,75 @@ function Overview({ job }: { job: Job }) {
         </Card>
         {job.containers && job.containers.length > 0 && (
           <Card title={`Containers (${job.containers.length})`} pad={false}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Container no.</th>
-                  <th>Size</th>
-                  <th>Type</th>
-                  <th>Seal</th>
-                </tr>
-              </thead>
-              <tbody>
-                {job.containers.map((x) => (
-                  <tr key={x.number}>
-                    <td className="font-mono font-semibold">{x.number}</td>
-                    <td>{x.size} ft</td>
-                    <td>{x.type}</td>
-                    <td>{x.seal ?? '—'}</td>
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Container no.</th>
+                    <th>Size</th>
+                    <th>Type</th>
+                    <th>Seal</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {job.containers.map((x) => (
+                    <tr key={x.number}>
+                      <td className="font-mono font-semibold">{x.number}</td>
+                      <td>{x.size} ft</td>
+                      <td>{x.type}</td>
+                      <td>{x.seal ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Card>
         )}
         <Card title="Pricing" subtitle={`Quoted ${fmtDateTime(job.pricing.quotedAt)} · tariff engine (illustrative demo tariffs)`} pad={false}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Description</th>
-                <th className="text-right">Qty</th>
-                <th className="text-right">Unit price</th>
-                <th className="text-right">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {job.pricing.lines.map((l, i) => (
-                <tr key={i}>
-                  <td>{l.description}</td>
-                  <td className="num text-right">
-                    {fmtNum(l.qty)} {l.unit}
-                  </td>
-                  <td className="num text-right">{fmtIDR(l.unitPrice)}</td>
-                  <td className="num text-right">{fmtIDR(l.amount)}</td>
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Description</th>
+                  <th className="text-right">Qty</th>
+                  <th className="text-right">Unit price</th>
+                  <th className="text-right">Amount</th>
                 </tr>
-              ))}
-              <tr>
-                <td colSpan={3} className="text-right text-ink-muted">
-                  Subtotal
-                </td>
-                <td className="num text-right">{fmtIDR(job.pricing.subtotal)}</td>
-              </tr>
-              <tr>
-                <td colSpan={3} className="text-right text-ink-muted">
-                  VAT {Math.round(job.pricing.taxRate * 100)}% (demo setting)
-                </td>
-                <td className="num text-right">{fmtIDR(job.pricing.tax)}</td>
-              </tr>
-              <tr>
-                <td colSpan={3} className="text-right font-semibold text-navy">
-                  Total
-                </td>
-                <td className="text-right">
-                  <Money value={job.pricing.total} className="font-bold text-navy" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {job.pricing.lines.map((l, i) => (
+                  <tr key={i}>
+                    <td>{l.description}</td>
+                    <td className="num text-right">
+                      {fmtNum(l.qty)} {l.unit}
+                    </td>
+                    <td className="num text-right">{fmtIDR(l.unitPrice)}</td>
+                    <td className="num text-right">{fmtIDR(l.amount)}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td colSpan={3} className="text-right text-ink-muted">
+                    Subtotal
+                  </td>
+                  <td className="num text-right">{fmtIDR(job.pricing.subtotal)}</td>
+                </tr>
+                <tr>
+                  <td colSpan={3} className="text-right text-ink-muted">
+                    VAT {Math.round(job.pricing.taxRate * 100)}% (demo setting)
+                  </td>
+                  <td className="num text-right">{fmtIDR(job.pricing.tax)}</td>
+                </tr>
+                <tr>
+                  <td colSpan={3} className="text-right font-semibold text-navy">
+                    Total
+                  </td>
+                  <td className="text-right">
+                    <Money value={job.pricing.total} className="font-bold text-navy" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </Card>
         {job.attachments.length > 0 && (
           <Card title="Attachments">

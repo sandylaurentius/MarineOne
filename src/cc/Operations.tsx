@@ -67,7 +67,7 @@ export default function Operations() {
         ]}
       />
       {tab === 'field' && (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-3">
             {fieldJobs.length === 0 ? <EmptyState title="No jobs in the field" body="Assigned jobs appear here as soon as Dispatch sends them to DEV." /> : fieldJobs.map((j) => <FieldJobCard key={j.id} job={j} now={now} />)}
           </div>

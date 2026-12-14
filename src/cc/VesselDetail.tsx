@@ -85,7 +85,7 @@ export default function VesselDetail() {
           </>
         }
       />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="space-y-4">
           <Card title="Live position" actions={<SimTag>AIS sim.</SimTag>}>
             <MiniMap vesselId={v.id} />
@@ -167,34 +167,36 @@ export default function VesselDetail() {
             {jobs.length === 0 ? (
               <EmptyState compact title="No jobs for this vessel yet" />
             ) : (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Job ID</th>
-                    <th>Services</th>
-                    <th>Customer</th>
-                    <th>Status</th>
-                    <th>Created</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {jobs.map((j) => (
-                    <tr key={j.id}>
-                      <td>
-                        <Link to={`/cc/orders/${j.id}`} className="num font-semibold text-ocean hover:underline">
-                          {j.id}
-                        </Link>
-                      </td>
-                      <td className="text-xs">{j.serviceCodes.join(' + ')}</td>
-                      <td className="max-w-[180px] truncate text-xs">{db.customers[j.customerId]?.name}</td>
-                      <td>
-                        <StatusBadge status={j.status} />
-                      </td>
-                      <td className="whitespace-nowrap text-xs">{fmtDate(j.createdAt)}</td>
+              <div className="overflow-x-auto">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Job ID</th>
+                      <th>Services</th>
+                      <th>Customer</th>
+                      <th>Status</th>
+                      <th>Created</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {jobs.map((j) => (
+                      <tr key={j.id}>
+                        <td>
+                          <Link to={`/cc/orders/${j.id}`} className="num font-semibold text-ocean hover:underline">
+                            {j.id}
+                          </Link>
+                        </td>
+                        <td className="text-xs">{j.serviceCodes.join(' + ')}</td>
+                        <td className="max-w-[180px] truncate text-xs">{db.customers[j.customerId]?.name}</td>
+                        <td>
+                          <StatusBadge status={j.status} />
+                        </td>
+                        <td className="whitespace-nowrap text-xs">{fmtDate(j.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Card>
           <Card title="Survey history" subtitle="Draft surveys and inspections on this vessel" pad={false}>
