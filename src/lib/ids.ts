@@ -6,7 +6,6 @@ export const jobSeq = (jobId: string) => Number(jobId.split('-')[2] ?? 0);
 export const jobYear = (jobId: string) => Number(jobId.split('-')[1] ?? 0);
 
 export const fmtWorkOrderNo = (branchCode: string, jobId: string) => `WO/MO/${branchCode}/${jobYear(jobId)}/${pad(jobSeq(jobId), 6)}`;
-export const fmtEProjectRef = (branchCode: string, jobId: string) => `EPRJ-${branchCode}-${String(jobYear(jobId)).slice(2)}-${pad(jobSeq(jobId), 5)}`;
 export const fmtInvoiceNo = (year: number, month: number, seq: number) => `INV/MO/${year}/${pad(month, 2)}/${pad(seq, 5)}`;
 export const fmtCertNo = (service: string, year: number, seq: number) => `MO-CERT/${service}/${year}/${pad(seq, 5)}`;
 export const fmtECertRef = (year: number, seq: number) => `ECERT-${year}-${pad(seq * 7 + 100_000, 6)}`;

@@ -57,7 +57,10 @@ describe('demo seed', () => {
     }
     expect(failures).toBe(0);
     const qa = jobs.filter((x) => x.status === 'qa_review');
-    const incomplete = qa.find((j) => j.source === 'eproject' && j.serviceCodes[0] === 'CTR')!;
+    // the evidence-gate demo job (README: MO-2027-000117 lists the missing mandatory items)
+    const incomplete = db.jobs['MO-2027-000117'];
+    expect(qa).toContain(incomplete);
+    expect(incomplete.serviceCodes).toEqual(['CTR']);
     const insp = db.inspections[incomplete.id];
     const res = evaluateJob({ job: incomplete, services: [db.services.CTR], checklist: insp.checklist, checkIn: insp.checkIn, eir: insp.eir, forms: insp.forms, findings: insp.findings, declaration: insp.declaration, evidence: Object.values(db.evidence), stage: 'approve' });
     console.log('incomplete', incomplete.id, res.failed.map((f) => f.label + ' – ' + f.detail));

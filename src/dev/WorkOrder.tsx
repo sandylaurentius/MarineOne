@@ -50,7 +50,7 @@ export default function WorkOrder() {
             <StatusBadge status={view.status} />
             {j.priority === 'urgent' && <Badge tone="red">Urgent</Badge>}
           </div>
-          <p className="num text-xs text-ink-muted">{j.workOrderNo ?? 'WO pending'} · eProject {j.eProjectRef ?? '—'}</p>
+          <p className="num text-xs text-ink-muted">{j.workOrderNo ?? 'WO pending'}</p>
         </div>
       </div>
 

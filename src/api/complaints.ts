@@ -85,24 +85,24 @@ export function addComplaintMessage(actor: Actor, id: string, text: string, atta
   });
 }
 
-/** Resolves a ticket. The resolution note is an internal record for the complaint desk: the customer sees only
- * the status change (a system line in the thread and a notification without the note). */
-export function resolveComplaint(actor: Actor, id: string, resolution: string) {
+/** Resolves a ticket. The resolution note is optional and internal, a record for the complaint desk: the customer
+ * sees only the status change (a system line in the thread and a notification without the note). */
+export function resolveComplaint(actor: Actor, id: string, resolution = '') {
   requirePerm(actor, 'complaints');
   return commit((tx) => {
     const c = tx.must('complaints', id);
     assert(['open', 'in_progress'].includes(c.status), 'Ticket is not open');
     const note = resolution.trim();
-    assert(note.length >= 5, 'Resolution note is required (at least 5 characters)');
     const now = nowIso();
     tx.patch('complaints', id, {
       status: 'resolved',
       resolvedAt: now,
       firstResponseAt: c.firstResponseAt ?? now,
-      resolution: note,
+      // the note belongs to this resolution: resolving a re-opened ticket without one drops the earlier note
+      resolution: note || undefined,
       messages: [...c.messages, { id: uid('MSG'), authorId: 'system', authorName: 'Marine One', side: 'system', text: 'Marked as resolved by SUCOFINDO', at: now }],
     });
-    logAct(tx, actor, 'Complaint resolved', 'complaint', id, c.jobId, note.slice(0, 100));
+    logAct(tx, actor, 'Complaint resolved', 'complaint', id, c.jobId, note ? note.slice(0, 100) : undefined);
     notifyTx(tx, { title: `${c.ticketNo} resolved`, body: 'Close the ticket if you are satisfied, or reply to re-open it.', level: 'success', customerId: c.customerId, jobId: c.jobId, link: `/sim/complaints/${c.id}` });
   });
 }

@@ -101,9 +101,9 @@ const queued = async (card) => {
       await shot(cc, '03-cc-orders');
     });
 
-    await step('4. Integrations: eProject outage queues the sync; restore → retried', cc, async () => {
+    await step('4. Integrations: ERP outage queues the sales order; restore → retried', cc, async () => {
       await go(cc, '#/cc/integrations');
-      const card = cc.locator('.card').filter({ hasText: 'Project / order register' }).first();
+      const card = cc.locator('.card').filter({ hasText: 'Sales order on confirmation' }).first();
       await card.getByRole('switch').click();
       await cc.waitForTimeout(300);
       const before = await queued(card);
@@ -112,16 +112,16 @@ const queued = async (card) => {
       await cc.getByRole('button', { name: /Confirm & issue work order/ }).click();
       await cc.getByText(`Order ${JID} confirmed`).first().waitFor();
       await nav(cc, '#/cc/integrations');
-      const card2 = cc.locator('.card').filter({ hasText: 'Project / order register' }).first();
+      const card2 = cc.locator('.card').filter({ hasText: 'Sales order on confirmation' }).first();
       await card2.waitFor();
       const during = await queued(card2);
-      if (!(during > (before || 0))) throw new Error(`eProject queued did not increase (before ${before}, during ${during})`);
+      if (!(during > (before || 0))) throw new Error(`ERP queued did not increase (before ${before}, during ${during})`);
       await shot(cc, '04-cc-outage');
       await card2.getByRole('switch').click();
       await cc.waitForTimeout(400);
       const after = await queued(card2);
       if (after !== 0) throw new Error(`Queue not flushed after restore (queued ${after})`);
-      console.log(`\n     eProject queued: ${before} → ${during} → ${after}`);
+      console.log(`\n     ERP queued: ${before} → ${during} → ${after}`);
     });
 
     await step('5. SIM: raise a complaint (category, job, SLA)', cc, async () => {

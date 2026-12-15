@@ -1,7 +1,7 @@
 /**
  * Virtual backend core: actor context, audit log, notifications and the
- * simulated integration layer (eProject, SIMLAB, e-Certificate, ERP,
- * AIS feed, DEV sync). Integrations are SIMULATED: nothing leaves the browser.
+ * simulated integration layer (SIMLAB, e-Certificate, ERP, AIS feed,
+ * DEV sync). Integrations are SIMULATED: nothing leaves the browser.
  */
 import type { ActivityLog, IntegrationMessage, IntegrationSystem, Notification, RoleKey, User } from '@/data/types';
 import type { Tx } from '@/store/db';

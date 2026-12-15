@@ -39,7 +39,7 @@ export function customerTimeline(db: ServerDB, job: Job): TimelineStep[] {
   const s = job.status;
   const after = (states: Job['status'][]) => states.includes(s);
   const steps: TimelineStep[] = [];
-  steps.push({ key: 'submitted', label: 'Order Submitted', state: 'done', at: job.createdAt, note: job.source === 'sim_portal' ? 'Via SIM customer portal' : job.source === 'eproject' ? 'Imported from eProject (simulated)' : 'Registered by Operations' });
+  steps.push({ key: 'submitted', label: 'Order Submitted', state: 'done', at: job.createdAt, note: job.source === 'sim_portal' ? 'Via SIM customer portal' : 'Registered by Operations' });
   steps.push({ key: 'confirmed', label: 'Order Confirmed', state: job.confirmedAt ? 'done' : s === 'new' ? 'current' : 'pending', at: job.confirmedAt, note: job.workOrderNo ? `Work order ${job.workOrderNo}` : s === 'new' ? 'Operations is reviewing your request' : undefined });
   steps.push({ key: 'assigned', label: 'Surveyor Assigned', state: job.assignedAt ? 'done' : s === 'confirmed' ? 'current' : 'pending', at: job.assignedAt, note: sv ? `${sv.name}${sv.certifications?.[0] ? ` · ${sv.certifications[0].name}` : ''}` : undefined });
   const inspDone = !!job.fieldSubmittedAt && !after(['in_progress', 'revision']);

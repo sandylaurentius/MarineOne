@@ -57,7 +57,6 @@ import {
   fmtECertRef,
   fmtEFaktur,
   fmtEirNo,
-  fmtEProjectRef,
   fmtErpOrderNo,
   fmtErpRef,
   fmtInvoiceNo,
@@ -338,7 +337,10 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
         const factor = (latest - createdAt) / span;
         for (const k of Object.keys(t) as (keyof Times)[]) t[k] = createdAt + ((t[k] as number) - createdAt) * factor;
       }
-      plans.push({ key: `H${plans.length}`, createdAt, status: 'closed', services, customerId, branchId, locationId, vesselId, surveyorId, boxCount, tonnage, source: rng.chance(0.35 + idx * 0.08) ? 'sim_portal' : rng.chance(0.5) ? 'order_hub' : 'eproject', times: t, sameShift, scheduledStart: scheduled });
+      const portal = rng.chance(0.35 + idx * 0.08);
+      // This draw chose between two back-office channels; it is kept so the rest of the demo data stays the same.
+      if (!portal) rng.chance(0.5);
+      plans.push({ key: `H${plans.length}`, createdAt, status: 'closed', services, customerId, branchId, locationId, vesselId, surveyorId, boxCount, tonnage, source: portal ? 'sim_portal' : 'order_hub', times: t, sameShift, scheduledStart: scheduled });
     }
   }
 
@@ -354,7 +356,7 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
   act({ key: 'A1', createdAt: A(52), status: 'certified', services: ['CTR'], customerId: 'CUS-JCL', branchId: 'BR-SBY', locationId: 'loc-perak-ct', vesselId: 'v-pvoy', surveyorId: 'u-sv-wahyu', boxCount: 64, source: 'sim_portal', times: { confirmed: A(51.2), assigned: A(50.5), accepted: A(50.3), started: A(9), fieldSubmitted: A(5.5), certified: A(3.2) } });
   act({ key: 'A2', createdAt: A(30), status: 'certified', services: ['HIRE'], customerId: 'CUS-ACL', branchId: 'BR-JKT', locationId: 'loc-priok-anch', vesselId: 'v-arbr', surveyorId: 'u-sv-budi', times: { confirmed: A(29.4), assigned: A(28.6), accepted: A(28.5), started: A(27), fieldSubmitted: A(22.5), certified: A(19.8) } });
   act({ key: 'A3', createdAt: A(28), status: 'qa_review', services: ['CTR'], customerId: 'CUS-NSL', branchId: 'BR-JKT', locationId: 'loc-priok-ct', vesselId: 'v-nstar', surveyorId: 'u-sv-budi', boxCount: 12, source: 'sim_portal', times: { confirmed: A(27.5), assigned: A(26.9), accepted: A(26.8), started: A(4.2), fieldSubmitted: A(1.4) } });
-  act({ key: 'A4', createdAt: A(33), status: 'qa_review', services: ['CTR'], customerId: 'CUS-CFF', branchId: 'BR-JKT', locationId: 'loc-priok-depot', vesselId: 'v-sexp', surveyorId: 'u-sv-nur', boxCount: 4, source: 'eproject', incompleteEvidence: true, times: { confirmed: A(32), assigned: A(31.2), accepted: A(31), started: A(6), fieldSubmitted: A(2.6) } });
+  act({ key: 'A4', createdAt: A(33), status: 'qa_review', services: ['CTR'], customerId: 'CUS-CFF', branchId: 'BR-JKT', locationId: 'loc-priok-depot', vesselId: 'v-sexp', surveyorId: 'u-sv-nur', boxCount: 4, incompleteEvidence: true, times: { confirmed: A(32), assigned: A(31.2), accepted: A(31), started: A(6), fieldSubmitted: A(2.6) } });
   act({ key: 'A5', createdAt: A(70), status: 'qa_review', services: ['COAL', 'DRAFT'], customerId: 'CUS-MCR', branchId: 'BR-SGT', locationId: 'loc-sgt-terminal', vesselId: 'v-mspirit', surveyorId: 'u-sv-arif', tonnage: 72_400, times: { confirmed: A(69), assigned: A(68.2), accepted: A(68), started: A(60), fieldSubmitted: A(30), sampleReceived: A(27), labCompleted: A(3.5) } });
   act({ key: 'A6', createdAt: A(80), status: 'lab_testing', services: ['COAL'], customerId: 'CUS-BBE', branchId: 'BR-BJM', locationId: 'loc-bjm-taboneo', vesselId: 'v-sebuku', surveyorId: 'u-sv-taufik', tonnage: 55_000, labStatus: 'testing', times: { confirmed: A(79.5), assigned: A(78.8), accepted: A(78.5), started: A(70), fieldSubmitted: A(26), sampleReceived: A(20) } });
   act({ key: 'A7', createdAt: A(64), status: 'lab_testing', services: ['COAL'], customerId: 'CUS-MNS', branchId: 'BR-BHD', locationId: 'loc-bhd-jetty', vesselId: 'v-cpearl', surveyorId: 'u-sv-made', tonnage: 52_000, labStatus: 'verification', times: { confirmed: A(63.4), assigned: A(62.6), accepted: A(62.4), started: A(50), fieldSubmitted: A(18), sampleReceived: A(12) } });
@@ -499,13 +501,11 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
     put('jobs', job);
 
     // Creation & order hub
-    log(p.createdAt, creator, creator.role === 'customer' ? 'SIM' : 'CC', p.source === 'eproject' ? 'Order imported from eProject' : creator.role === 'customer' ? 'Order submitted via SIM portal' : 'Order created in Order Hub', 'job', jobId, jobId, `${p.services.map((c) => svc(c).shortName).join(' + ')} · ${vessel.name} · ${loc.name}`);
+    log(p.createdAt, creator, creator.role === 'customer' ? 'SIM' : 'CC', creator.role === 'customer' ? 'Order submitted via SIM portal' : 'Order created in Order Hub', 'job', jobId, jobId, `${p.services.map((c) => svc(c).shortName).join(' + ')} · ${vessel.name} · ${loc.name}`);
     if (t.confirmed) {
       seq.wo++;
       job.workOrderNo = fmtWorkOrderNo(branch.code, jobId);
-      job.eProjectRef = fmtEProjectRef(branch.code, jobId);
       log(t.confirmed, ops, 'CC', 'Order confirmed – digital work order issued', 'job', jobId, jobId, `${job.workOrderNo} · quote ${Math.round(job.pricing.total).toLocaleString('en-US')} IDR`);
-      if (t.confirmed > NOW - 7 * DAY) integ(t.confirmed + 2000, 'eProject', 'outbound', 'POST /projects', 'project.created', jobId, { jobId, workOrder: job.workOrderNo, branch: branch.code, services: p.services });
       job.erpOrderNo = fmtErpOrderNo(jobId);
       if (t.confirmed > NOW - 7 * DAY) integ(t.confirmed + 3000, 'ERP', 'outbound', 'POST /sales-orders', 'sales-order.created', jobId, { idempotencyKey: jobId, jobId, workOrderNo: job.workOrderNo, ...job.erp, total: job.pricing.total });
       if (labRequired) {

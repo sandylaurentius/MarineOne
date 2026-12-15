@@ -307,7 +307,6 @@ function jobFacts(ctx: Ctx) {
     ['Surveyor', sv?.name ?? 'Not assigned'],
     ['Customer ref.', job.customerRef ?? '—'],
     ['Work order', job.workOrderNo ?? '—'],
-    ['eProject ref.', job.eProjectRef ? `${job.eProjectRef} (simulated)` : '—'],
   ]);
 }
 

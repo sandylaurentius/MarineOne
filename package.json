@@ -2,7 +2,7 @@
   "name": "marine-one",
   "private": true,
   "version": "1.0.0",
-  "description": "MARINE ONE by SUCOFINDO — Integrated Marine TIC Digital Ecosystem (FLP 2026 prototype)",
+  "description": "MARINE ONE by SUCOFINDO — Integrated Marine TIC Digital Ecosystem (prototype)",
   "type": "module",
   "scripts": {
     "dev": "vite --host",

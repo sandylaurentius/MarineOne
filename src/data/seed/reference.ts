@@ -88,7 +88,7 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'COAL', name: 'Coal & Mineral Sampling and Quality Analysis', shortName: 'Coal Sampling', segment: 'Coal & Mineral', vesselType: 'Bulk carrier / barge',
-    pricingUnit: 'per_mt', labRequired: true, module: 'coal',
+    pricingUnit: 'per_survey', tonnageRequired: true, labRequired: true, module: 'coal',
     description: 'Loading supervision, increment sampling and laboratory analysis (SIMLAB) with Certificate of Analysis, combined with draft survey quantity.',
     sopRef: 'SOP-MO-COAL-01 (demo reference; ISO 13909 / ASTM D2234 sampling practice)',
     scope: ['Loading supervision and increment sampling', 'Sample sealing, chain of custody and dispatch to laboratory', 'Laboratory analysis (TM, IM, ash, VM, FC, TS, GCV)', 'Certificate of Analysis linked to the same Job ID'],
@@ -165,7 +165,7 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'LIQQ', name: 'Cargo Quantity & Quality Inspection (Liquid Bulk)', shortName: 'Liquid Q&Q', segment: 'Liquid Bulk', vesselType: 'Tanker',
-    pricingUnit: 'per_mt', labRequired: false, module: 'generic',
+    pricingUnit: 'per_survey', tonnageRequired: true, labRequired: false, module: 'generic',
     description: 'Ullage, sampling and laboratory analysis of liquid bulk cargo.', sopRef: 'SOP-MO-LIQ-01 (demo reference)',
     scope: ['Ullage & temperature', 'Sampling', 'Quantity calculation'], requiredEquipment: ['uti_meter', 'thermometer', 'tablet'],
     requiredEvidence: ev(['overview', 1], ['measurement', 1]), certificateTitle: 'Certificate of Quantity & Quality',
@@ -179,7 +179,7 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'TALLY', name: 'Cargo Tally & Quantity (General & Bag Cargo)', shortName: 'Cargo tally', segment: 'Other', vesselType: 'General cargo',
-    pricingUnit: 'per_mt', labRequired: false, module: 'generic',
+    pricingUnit: 'per_survey', tonnageRequired: true, labRequired: false, module: 'generic',
     description: 'Tally of general and bagged cargo during loading/discharge.', sopRef: 'SOP-MO-TLY-01 (demo reference)',
     scope: ['Tally by hatch', 'Damaged / short-landed record'], requiredEquipment: ['tablet'],
     requiredEvidence: ev(['cargo', 1]), certificateTitle: 'Cargo Tally Report',
@@ -202,32 +202,34 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
 
 export const SERVICES: Service[] = SERVICES_RAW.map((s) => ({ ...s, id: s.code }));
 
-
-/** Mid tariff per service from the tariff table supplied for the demo (December 2026). One price per unit: no volume tiers and no minimum charge. */
-export const MID_TARIFF_NOTE = 'Mid tariff from the supplied tariff table (Dec 2026).';
+/**
+ * Tariff per unit for each service, from the table supplied for the demo (December 2026). One price per unit: per box
+ * for the container services, per transfer for LPG and LNG, per survey for the rest. No volume tiers, no minimum charge.
+ */
+export const TARIFF_NOTE = 'Per-unit tariff from the supplied tariff table (Dec 2026).';
 
 export function buildTariffs(now: number): Tariff[] {
   const from = iso(now - 160 * DAY);
   const t = (serviceCode: ServiceCode, unitLabel: string, price: number): Tariff => ({
-    id: `TRF-${serviceCode}`, serviceCode, name: SERVICES.find((s) => s.code === serviceCode)?.name ?? serviceCode, unitLabel, tiers: [{ min: 1, price }], effectiveFrom: from, notes: MID_TARIFF_NOTE, active: true,
+    id: `TRF-${serviceCode}`, serviceCode, name: SERVICES.find((s) => s.code === serviceCode)?.name ?? serviceCode, unitLabel, tiers: [{ min: 1, price }], effectiveFrom: from, notes: TARIFF_NOTE, active: true,
   });
   // Same order as the tariff table (rows 1–15).
   return [
-    t('LIQQ', 'MT', 2_763),
+    t('CTR', 'box', 736_920),
+    t('COAL', 'survey', 101_326_500),
+    t('STF', 'box', 2_947_680),
+    t('LPG', 'transfer', 73_692_000),
+    t('BUNKER', 'survey', 18_423_000),
     t('TANK', 'survey', 22_107_600),
     t('DRAFT', 'survey', 18_423_000),
-    t('COAL', 'MT', 2_027),
-    t('HOLD', 'survey', 9_211_500),
+    t('LIQQ', 'survey', 13_817_250),
     t('PRELOAD', 'survey', 22_107_600),
     t('LASH', 'survey', 18_423_000),
-    t('TALLY', 'MT', 1_105),
-    t('LPG', 'transfer', 73_692_000),
-    t('LNG', 'transfer', 184_230_000),
-    t('CTR', 'box', 460_575),
-    t('STF', 'box', 1_842_300),
-    t('BUNKER', 'survey', 18_423_000),
+    t('HOLD', 'survey', 9_211_500),
     t('HIRE', 'survey', 33_161_400),
+    t('TALLY', 'survey', 353_722),
     t('PNI', 'survey', 64_480_500),
+    t('LNG', 'transfer', 184_230_000),
   ];
 }
 

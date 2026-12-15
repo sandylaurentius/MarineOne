@@ -31,7 +31,6 @@ export default function QaReview() {
   const inReview = job.status === 'qa_review';
   const docs = jobDocuments(db, job);
   const pkg = customerPackage(db, job);
-  const legacy = job.source === 'eproject' && !ev.ok;
 
   return (
     <div>
@@ -108,7 +107,6 @@ export default function QaReview() {
             ) : (
               <Callout tone="danger" icon={<ShieldAlert />} title="Approval blocked – mandatory evidence incomplete" className="mb-3">
                 {ev.failed.length} item(s) failing. Request a revision so the surveyor can complete them in DEV.
-                {legacy && <span className="mt-1 block text-2xs">Legacy upload from eProject (transition period) – DEV evidence rules were not applied at capture.</span>}
               </Callout>
             )}
             <ValidationList items={ev.items} />

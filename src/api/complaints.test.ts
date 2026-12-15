@@ -42,11 +42,20 @@ describe('resolving a complaint', () => {
     expect(customerView(id)).not.toContain('scale bar');
   });
 
-  it('requires a resolution note and no longer records a root cause', () => {
-    expect(() => resolveComplaint(ops, id, '   ')).toThrow(/Resolution note is required/);
-    expect(getDB().complaints[id].status).toBe('in_progress');
+  it('resolves without a note (the note is optional) and records no root cause', () => {
+    resolveComplaint(ops, id, '   ');
+    const c = getDB().complaints[id];
+    expect(c.status).toBe('resolved');
+    expect(c.resolution).toBeUndefined();
+    expect('rootCause' in c).toBe(false);
+    expect(customerView(id)).toContain(`${c.ticketNo} resolved`);
+  });
+
+  it('drops an earlier note when a re-opened ticket is resolved again without one', () => {
     resolveComplaint(ops, id, NOTE);
-    expect('rootCause' in getDB().complaints[id]).toBe(false);
+    addComplaintMessage(customer, id, 'The new photos are still too dark.');
+    resolveComplaint(ops, id);
+    expect(getDB().complaints[id]).toMatchObject({ status: 'resolved', resolution: undefined });
   });
 
   it('is re-opened by a customer reply and closed once accepted', () => {
@@ -68,7 +77,7 @@ describe('seeded complaints', () => {
     expect(done.length).toBeGreaterThan(0);
     for (const c of Object.values(db.complaints)) {
       expect('rootCause' in c).toBe(false);
-      expect(!!c.resolution, `${c.ticketNo} has a note iff resolved`).toBe(!!c.resolvedAt);
+      if (c.resolution) expect(c.resolvedAt, `${c.ticketNo} has a note but is not resolved`).toBeTruthy();
       if (c.resolution) expect(c.messages.some((m) => m.text.includes(c.resolution!))).toBe(false);
     }
   });

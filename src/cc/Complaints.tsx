@@ -242,7 +242,7 @@ function TicketPanel({ c, onBack }: { c: Complaint; onBack?: () => void }) {
           </>
         }
       >
-        <Field label="Resolution note" required hint="What was done. Internal – not shown to the customer">
+        <Field label="Resolution note (optional)" hint="What was done. Internal – not shown to the customer">
           <textarea className="textarea" rows={4} value={resolution} onChange={(e) => setResolution(e.target.value)} />
         </Field>
       </Modal>

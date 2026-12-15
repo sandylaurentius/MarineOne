@@ -156,7 +156,7 @@ export default function Entry() {
             <ClipboardCheck className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" />
             <div>
               <p className="text-[13px] font-semibold text-ink">One Job ID across the ecosystem</p>
-              <p className="text-xs text-ink-muted">eProject · SIMLAB · e-Certificate · ERP · AIS vessel feed · DEV device sync</p>
+              <p className="text-xs text-ink-muted">SIMLAB · e-Certificate · ERP · AIS vessel feed · DEV device sync</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -166,7 +166,7 @@ export default function Entry() {
         </section>
 
         <footer className="mt-8 flex flex-col gap-2 border-t border-line pt-4 text-2xs text-ink-muted md:flex-row md:justify-between">
-          <p>Prototype for management demonstration · FLP 2026 Group 9. People, customers, vessels and operational figures are fictional demo data.</p>
+          <p>Prototype for management demonstration. People, customers, vessels and operational figures are fictional demo data.</p>
           <p>Data is stored locally in this browser. <ResetDemoButton className="ml-1 !px-2 !py-1 md:hidden" label="Reset" /></p>
         </footer>
       </main>

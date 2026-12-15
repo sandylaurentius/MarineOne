@@ -83,7 +83,7 @@ function Tariffs() {
       </div>
       <Card title={draft.name} subtitle={`${svc?.name ?? draft.serviceCode} · per ${draft.unitLabel} · effective ${fmtDateTime(cur?.effectiveFrom)}`} actions={!canEdit && <SwitchRoleHint perm="orders" compact />}>
         <Callout tone="sim" className="mb-3">
-          Mid tariffs from the tariff table supplied for this demo – confirm against the official price list before use. Changes apply to new quotations only; existing orders keep their quoted price.
+          Per-unit tariffs from the tariff table supplied for this demo – confirm against the official price list before use. Changes apply to new quotations only; existing orders keep their quoted price.
         </Callout>
         <table className="table">
           <thead>
@@ -500,7 +500,7 @@ function DemoData() {
       <Card title="What is simulated" subtitle="Disclosed on every relevant screen">
         <ul className="space-y-2 text-[13px] text-ink-soft">
           <li className="flex gap-2">
-            <Database className="mt-0.5 h-4 w-4 shrink-0 text-ocean" /> eProject, SIMLAB, e-Certificate, ERP and the AIS feed are simulated in the browser – no connection to SUCOFINDO production systems.
+            <Database className="mt-0.5 h-4 w-4 shrink-0 text-ocean" /> SIMLAB, e-Certificate, ERP and the AIS feed are simulated in the browser – no connection to SUCOFINDO production systems.
           </li>
           <li className="flex gap-2">
             <Database className="mt-0.5 h-4 w-4 shrink-0 text-ocean" /> Draft-survey hydrostatics are a simulated model; the calculation follows a simplified UN/ECE sequence and is not a certified method.

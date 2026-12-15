@@ -2,7 +2,7 @@
 
 **One Platform. One Job ID. Seamless Marine Services.**
 
-A working prototype of an integrated marine Testing, Inspection and Certification (TIC) platform, built for the SUCOFINDO FLP 2026 (Group 9) presentation. Three applications share one data model and one Job ID per order:
+A working prototype of an integrated marine Testing, Inspection and Certification (TIC) platform, built for a SUCOFINDO management presentation. Three applications share one data model and one Job ID per order:
 
 | App | For | Entry |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Everything runs in the browser. There is no server, database, API key or paid se
 
 The presentation deck, in Bahasa Indonesia, is [docs/MarineOne-operating-model-proses-tata-kelola-v2.pptx](docs/MarineOne-operating-model-proses-tata-kelola-v2.pptx). Its four slides cover the operating model, the business process, roles and governance, and the Order Hub–ERP–SIMLAB integration scheme.
 
-> **Prototype notice.** All customers, vessels, people, prices, laboratory results and transactions are fictional demo data. The integrations with eProject, SIMLAB, e-Certificate, ERP, the AIS feed and INATRADE are **simulated inside the browser**. Nothing connects to SUCOFINDO or government systems. Generated PDFs carry a "NOT A VALID DOCUMENT" watermark, and virtual-account numbers are marked "DEMO – DO NOT PAY".
+> **Prototype notice.** All customers, vessels, people, prices, laboratory results and transactions are fictional demo data. The integrations with SIMLAB, e-Certificate, ERP, the AIS feed and INATRADE are **simulated inside the browser**. Nothing connects to SUCOFINDO or government systems. Generated PDFs carry a "NOT A VALID DOCUMENT" watermark, and virtual-account numbers are marked "DEMO – DO NOT PAY".
 
 ---
 
@@ -55,10 +55,10 @@ The preview serves the build at http://localhost:4173. On first load the app see
 | --- | --- | --- |
 | A1 Executive dashboard | `dashboard` | KPIs computed from the records, with period, branch and service filters. |
 | A2 National operations map | `map` | Offline map with Priok, Perak, Bahodopi, Banjarmasin, Balikpapan, Bontang and East Kutai. Vessels move on a simulated AIS feed. Clicking a vessel opens its detail and jobs. |
-| A3 Order Hub | `orders` | Create, edit, confirm and cancel orders. Pricing uses one mid tariff per service: per MT, per box, per transfer (LPG, LNG) or per survey, then the key-account contract rate and VAT. Orders keep the ERP classification (Bidang Jasa → ERP Order Type, Kelompok Komoditi ERP, Objek Komoditi ERP). Confirming issues the Job ID and a digital work order, opens the order in eProject, creates the ERP sales order and, for laboratory services, opens the SIMLAB analysis request with the same codes ([how](#erp-classification-and-the-simlab-link)). |
+| A3 Order Hub | `orders` | Create, edit, confirm and cancel orders. Pricing uses one tariff per unit for each service: per box (container condition, stuffing), per transfer (LPG, LNG) or per survey (all other services), then the key-account contract rate and VAT. Orders keep the ERP classification (Bidang Jasa → ERP Order Type, Kelompok Komoditi ERP, Objek Komoditi ERP). Confirming issues the Job ID and a digital work order, creates the ERP sales order and, for laboratory services, opens the SIMLAB analysis request with the same codes ([how](#erp-classification-and-the-simlab-link)). |
 | A4 Vessel intelligence | `vessels` | Particulars, AIS status, survey history and the ship's constant trend. |
 | A5 Dispatch | `dispatch` | Candidates without the competency, with an expired certification or on leave are blocked. The list is sorted eligible first, then no warnings, fewest active jobs and nearest (straight-line distance from home base); there is no weighted score. A 2-hour SLA countdown runs from order confirmation. The assignment appears on the surveyor's DEV app immediately. |
-| A6 Survey operations | `operations` | Live check-in, checklist, EIR, damage and evidence as DEV syncs. Also: an SOS desk, the device fleet and an LS/LHV/ROI export monitor. The ROI (Report of Inspection) is signed in wet ink, not electronically: operations prints it, ticks each party's signature, uploads the scan and confirms. |
+| A6 Survey operations | `operations` | Live check-in, checklist, EIR, damage and evidence as DEV syncs. Also: an SOS desk, the device fleet and an LS/LHV/ROI export monitor. The ROI (Report of Inspection) is signed in wet ink, not electronically: operations prints it, ticks each party's signature, uploads the scan and confirms. An ROI that is not signed yet does not hold up closing the job or the invoice. |
 | A7 Laboratory / SIMLAB | `lab` | A monitor, not a laboratory system: analysis, verification and the Certificate of Analysis (COA) are done in SIMLAB. Marine One sends the analysis request and the sample registration by API, then shows the progress SIMLAB reports (received, preparation, analysis, verification, COA issued), the results and the COA. Nothing is entered here. In the demo, a labelled control plays the SIMLAB updates. For coal, the SIMLAB quality is combined with the draft-survey quantity under the same Job ID. |
 | A8 QA/QC | `qa` | Approval is blocked while mandatory evidence is incomplete and, for laboratory services, until SIMLAB has issued the COA. The customer document package is consolidated here: field report (DEV), COA (SIMLAB), e-Certificate and invoice (ERP). Approving issues the e-Certificate with QR verification and releases the package to the SIM portal; a revision can be requested instead. |
 | A9 Billing / ERP | `billing` | An invoice is generated automatically when a job closes (target ≤ 1 day), with a virtual account (demo), e-Faktur reference, payment recording and reminders. |
@@ -113,7 +113,7 @@ The order is for MV Nusantara Star at Tanjung Priok, container DEMU 123456-7, fo
 
 1. SIM – submit the request. Skip this step in "Order already submitted" mode.
 2. CC Order Hub – review the order: customer, vessel, container, and the tariff price.
-3. CC – confirm. Check the ERP classification in the dialog (suggested from the services and cargo). The digital work order is issued, and the order is opened in eProject and as an ERP sales order (simulated).
+3. CC – confirm. Check the ERP classification in the dialog (suggested from the services and cargo). The digital work order is issued, and the ERP sales order is created (simulated).
 4. CC Dispatch – assign a qualified surveyor within 2 hours.
 5. DEV – the assignment appears on Budi's phone.
 6. DEV – read the E-Instruction and accept.
@@ -152,8 +152,8 @@ The job is for MV Borneo Pride at Taboneo anchorage, B/L 50,250 MT. The initial 
 - **Revision loop:** MO-2027-000116 (Rizky Maulana) carries QA comments; fix and resubmit on DEV.
 - **Offline-first:** DEV → Sync centre → Offline mode. Keep working; on reconnect, items upload in their original order. A photo, report or SOS is in the device's storage before the screen confirms it, so it is still queued after the app is closed or killed and reopened.
 - **SOS:** DEV → SOS sends nothing outside the app. The alert reaches CC → Survey Operations → SOS, where it is acknowledged and resolved.
-- **Integration outage:** CC → Integrations → simulate an eProject, ERP or SIMLAB outage. Messages queue, and when the service is restored they are retried. With ERP or SIMLAB down, confirmation still works: the sales order and the analysis request get their numbers on restore, and the ERP order number is then sent to SIMLAB.
-- **Complaints with SLA:** SIM → Support → raise a complaint; CC → Complaints → reply, or resolve with an internal note. The customer sees only that the ticket is resolved, then closes or re-opens it.
+- **Integration outage:** CC → Integrations → simulate an ERP or SIMLAB outage. Messages queue, and when the service is restored they are retried. With ERP or SIMLAB down, confirmation still works: the sales order and the analysis request get their numbers on restore, and the ERP order number is then sent to SIMLAB.
+- **Complaints with SLA:** SIM → Support → raise a complaint; CC → Complaints → reply, or resolve (an internal note is optional). The customer sees only that the ticket is resolved, then closes or re-opens it.
 - **Verification page:** `#/verify` accepts a certificate or report verification code, or an invoice number (for example `INV/MO/2027/12/00101`).
 
 ### Resetting the demo
@@ -175,7 +175,7 @@ Translated:
 Left as they are, in both languages:
 - what people type and what the demo data contains: names, companies, vessels, cargo descriptions, findings, complaint and chat messages, notes;
 - codes and numbers: Job IDs, document and container numbers, ISO and SOP references, units;
-- product and system names: Command Center, Order Hub, SIM, DEV, eProject, SIMLAB, ERP, e-Certificate, INATRADE;
+- product and system names: Command Center, Order Hub, SIM, DEV, SIMLAB, ERP, e-Certificate, INATRADE;
 - the titles of official documents ("Certificate of Analysis", "Report of Inspection", "Equipment Interchange Receipt") and the generated PDFs, which stay in English so that the screen matches the document;
 - number notation: a point for decimals and a comma for thousands (1,234.5) in both languages.
 
@@ -243,7 +243,7 @@ Two alternatives were considered and not chosen: routing everything through ERP 
 
 | Area | In this prototype | Label |
 | --- | --- | --- |
-| eProject, SIMLAB, e-Certificate, ERP, AIS, INATRADE | Messages are written to an in-browser integration log, with latency, outages and retries | "simulated" next to every reference number and system name |
+| SIMLAB, e-Certificate, ERP, AIS, INATRADE | Messages are written to an in-browser integration log, with latency, outages and retries | "simulated" next to every reference number and system name |
 | Virtual-account payments | Fictional numbers; payments are recorded by hand in Finance | "DEMO – DO NOT PAY" |
 | GPS | Uses the device's location when the browser permits it; otherwise falls back to a simulated position | "SIMULATED GPS" with the reason |
 | AI draft reading | Returns a plausible suggestion from a sample image; the surveyor must verify it before applying | "Simulated AI feature" |
@@ -251,7 +251,7 @@ Two alternatives were considered and not chosen: routing everything through ERP 
 | SOS | Delivered only inside Marine One: no SMS, call, radio or e-mail | "Demonstration mode" panel |
 | SIMLAB progress, results and COA | The SIMLAB updates are played with a demo control; results are generated values | "Demo control" in the Laboratory screen; "Issued by SIMLAB (simulated)" on the COA |
 | ERP master data | Bidang Jasa, ERP Order Type, Kelompok and Objek Komoditi ERP codes are placeholders | "Demo master data" under the fields |
-| Tariffs | Mid tariffs from the table supplied for this demo | Note in CC → Settings → Tariffs |
+| Tariffs | Per-unit tariffs from the table supplied for this demo | Note in CC → Settings → Tariffs |
 | Customers, vessels, people | Fictional | Company names end in "(Demo)" |
 
 ## Known limitations
@@ -262,7 +262,7 @@ Two alternatives were considered and not chosen: routing everything through ERP 
 - **ISO 6346:** container numbers are checked for format only; the check digit is not validated. The featured container DEMU 123456-7 would fail a check-digit test (the computed digit is 0).
 - **The SIMLAB and ERP interfaces are assumed.** The endpoints, payloads and status names were designed for this prototype; they were not taken from SIMLAB's user manual or API documentation, or from the ERP's. Map them to the real interfaces before building.
 - **ERP master codes are placeholders.** The Bidang Jasa, ERP Order Type and commodity lists must be replaced by the real ERP master (the same list SIMLAB uses).
-- **Tariff units were partly assumed.** The supplied tariff table did not show every unit: liquid cargo Q&Q and tally are priced per MT, stuffing/unstuffing per box, and LPG and LNG per transfer. The engine still supports tiers and a minimum charge, but the supplied tariffs use neither.
+- **Tariff units were partly assumed.** The supplied table gives one price per unit but does not name the unit. Container condition and stuffing are priced per box, LPG and LNG per transfer, and every other service per survey. For coal sampling, liquid cargo Q&Q and cargo tally, the table's prices equal the earlier per-MT tariffs times 50,000, 5,000 and about 320 MT, so they are taken as one price per survey whatever the tonnage; the order still records the cargo quantity. The engine still supports tiers and a minimum charge, but the supplied tariffs use neither.
 - **Portal share** counts orders submitted through SIM. It does not measure how many jobs customers actually track on the portal, and no target is set for it.
 - **ROI signatures are recorded, not verified.** Marine One stores which wet-ink signatures operations ticked and the uploaded scan; it cannot check that a handwritten signature is genuine. The default list of signing parties (surveyor, master, shipper, buyer) is an assumption and can be edited per ROI. Scans over 1.5 MB keep only their file name in demo mode.
 - **Indonesian wording has not been reviewed.** The dictionary was written for this prototype and has not been checked by a professional translator or against SUCOFINDO's own Indonesian terminology. Screens added later without dictionary entries appear in English.
@@ -277,11 +277,12 @@ Two alternatives were considered and not chosen: routing everything through ERP 
 npm test
 ```
 
-There are 69 unit tests:
+There are 75 unit tests:
 - draft survey calculation;
 - seed consistency, including a check that the seed does not depend on the time of day;
 - the SHA-256 fallback, checked against Node's crypto;
-- dispatch candidate ordering, complaint resolution and the ROI workflow;
+- pricing: every row of the tariff table, per-box and per-survey pricing, the key-account rate and VAT, and the cargo quantity that coal, liquid cargo and tally orders still require;
+- dispatch candidate ordering, complaint resolution (with or without a note) and the ROI workflow;
 - the DEV device storage: queued work is in storage before it is confirmed, changes made together go into one write, the queue and last save time come back after a restart, a failed write is reported rather than confirmed, nothing is confirmed when the browser has no usable storage, typing is still written in batches, and the persistent-storage request;
 - the ERP classification and the SIMLAB link: required fields, matching codes on the ERP sales order and the SIMLAB request, outage queue and retry, edit and cancel sync, SIMLAB progress and the COA hand-over to QA/QC;
 - the translator: exact matches, variable parts, plurals, lists, guards against wrong partial matches, and a check of every dictionary entry.

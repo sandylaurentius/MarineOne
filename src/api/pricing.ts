@@ -15,6 +15,9 @@ export interface QuoteInput {
   quotedAt: string;
 }
 
+/** The order must give the cargo quantity (MT): priced per MT, or the service needs it (see Service.tonnageRequired). */
+export const needsTonnage = (s: Pick<Service, 'pricingUnit' | 'tonnageRequired'>) => s.pricingUnit === 'per_mt' || !!s.tonnageRequired;
+
 export function tierFor(tariff: Tariff, qty: number) {
   return tariff.tiers.find((t) => qty >= t.min && (t.max === undefined || qty <= t.max)) ?? tariff.tiers[tariff.tiers.length - 1];
 }

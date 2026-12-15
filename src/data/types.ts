@@ -125,6 +125,8 @@ export interface Service {
   segment: 'Container' | 'Coal & Mineral' | 'Draft Survey' | 'LPG & LNG' | 'Liquid Bulk' | 'Other';
   vesselType: string;
   pricingUnit: PricingUnit;
+  /** The order must state the cargo quantity (MT) whatever the pricing unit: sampling plan, draft survey comparison, LS. */
+  tonnageRequired?: boolean;
   labRequired: boolean;
   module: ServiceModule;
   description: string;
@@ -270,7 +272,7 @@ export interface ContainerItem {
 export interface Job {
   id: ID;
   status: JobStatus;
-  source: 'sim_portal' | 'order_hub' | 'eproject';
+  source: 'sim_portal' | 'order_hub';
   customerId: ID;
   branchId: ID;
   locationId: ID;
@@ -291,7 +293,6 @@ export interface Job {
   labRequired: boolean;
   surveyorId?: ID;
   workOrderNo?: string;
-  eProjectRef?: string;
   /** ERP classification, captured once in Order Hub and sent unchanged to ERP and SIMLAB. Required to confirm. */
   erp?: ErpClassification;
   /** ERP sales order created on confirmation (simulated); PENDING_ERP_SYNC while ERP is unreachable. */
@@ -690,7 +691,7 @@ export interface ActivityLog {
   details?: string;
 }
 
-export type IntegrationSystem = 'eProject' | 'SIMLAB' | 'e-Certificate' | 'ERP' | 'AIS Feed' | 'DEV Sync';
+export type IntegrationSystem = 'SIMLAB' | 'e-Certificate' | 'ERP' | 'AIS Feed' | 'DEV Sync';
 export interface IntegrationMessage {
   id: ID;
   at: ISO;

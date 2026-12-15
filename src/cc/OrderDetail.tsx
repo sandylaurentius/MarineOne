@@ -109,7 +109,7 @@ export default function OrderDetail({ tabDefault = 'overview' }: { tabDefault?: 
         </Card>
       )}
       {tab === 'integrations' && (
-        <Card title="Integration messages" subtitle="Simulated eProject, SIMLAB, e-Certificate, ERP and DEV sync – nothing leaves this browser" actions={<SimTag />} pad={false}>
+        <Card title="Integration messages" subtitle="Simulated SIMLAB, e-Certificate, ERP and DEV sync – nothing leaves this browser" actions={<SimTag />} pad={false}>
           <div className="scroll-thin overflow-x-auto">
             <table className="table min-w-[760px]">
               <thead>
@@ -235,8 +235,8 @@ function JobActions({ job, onTab }: { job: Job; onTab: (t: TabKey) => void }) {
           <div className="space-y-3">
             <p>
               {job.labRequired
-                ? 'This issues the digital work order, opens the order in eProject and ERP and the analysis request in SIMLAB (all simulated), and starts the 2-hour dispatch SLA.'
-                : 'This issues the digital work order, opens the order in eProject and ERP (simulated) and starts the 2-hour dispatch SLA.'}
+                ? 'This issues the digital work order, creates the ERP sales order and the analysis request in SIMLAB (all simulated), and starts the 2-hour dispatch SLA.'
+                : 'This issues the digital work order, creates the ERP sales order (simulated) and starts the 2-hour dispatch SLA.'}
             </p>
             <p className="rounded-md bg-canvas px-3 py-2 text-xs">
               Price: <b>{fmtIDR(job.pricing.total)}</b> incl. VAT · {job.pricing.lines.length} line(s)
@@ -250,7 +250,7 @@ function JobActions({ job, onTab }: { job: Job; onTab: (t: TabKey) => void }) {
         }
         onConfirm={() =>
           ok(() => confirmOrder(actor, job.id, erpDraft), `Order ${job.id} confirmed – work order issued`, [
-            'eProject project and ERP sales order created (simulated)',
+            'ERP sales order created (simulated)',
             ...(job.labRequired ? ['SIMLAB analysis request opened with the same ERP codes (simulated)'] : []),
             'Dispatch SLA started: assign a surveyor within 2 hours',
           ])
@@ -328,7 +328,7 @@ function Overview({ job }: { job: Job }) {
             items={[
               ['Job ID', <span className="num font-semibold">{job.id}</span>],
               ['Services', <span className="flex flex-wrap items-center gap-2">{svcNames(db, job)} <ServiceTags codes={job.serviceCodes} /></span>],
-              ['Source', job.source === 'sim_portal' ? 'SIM customer portal' : job.source === 'eproject' ? 'eProject (simulated import)' : 'Order Hub'],
+              ['Source', job.source === 'sim_portal' ? 'SIM customer portal' : 'Order Hub'],
               ['Created', `${fmtDateTime(job.createdAt)} · ${db.users[job.createdBy]?.name ?? job.createdBy}`],
               ['Location', loc?.name],
               ['Requested start', job.scheduledStart ? fmtDateTime(job.scheduledStart) : '—'],
@@ -336,7 +336,6 @@ function Overview({ job }: { job: Job }) {
               ['Cargo', `${job.cargo.description}${job.cargo.quantity ? ` · ${fmtNum(job.cargo.quantity)} ${job.cargo.unit ?? ''}` : ''}`],
               ['Customer reference', job.customerRef ?? '—'],
               ['Work order', job.workOrderNo ?? 'Issued on confirmation'],
-              ['eProject reference', job.eProjectRef ? <span className="flex items-center gap-2">{job.eProjectRef} <SimTag>Sim</SimTag></span> : '—'],
               ['Laboratory', job.labRequired ? 'Required – samples go to SIMLAB after field work' : 'Not required'],
             ]}
           />
@@ -374,7 +373,7 @@ function Overview({ job }: { job: Job }) {
             </div>
           </Card>
         )}
-        <Card title="Pricing" subtitle={`Quoted ${fmtDateTime(job.pricing.quotedAt)} · tariff engine (mid tariffs)`} pad={false}>
+        <Card title="Pricing" subtitle={`Quoted ${fmtDateTime(job.pricing.quotedAt)} · tariff engine (per-unit tariffs)`} pad={false}>
           <div className="overflow-x-auto">
             <table className="table">
               <thead>

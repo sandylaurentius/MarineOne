@@ -2,10 +2,10 @@
 import type { Assignment, Attachment, ContainerItem, ErpClassification, Job, JobStatus, Report, ServerDB, ServiceCode, User } from '@/data/types';
 import { commit, getDB, type Tx } from '@/store/db';
 import { DAY, HOUR, MIN, nowIso, nowMs, wibParts } from '@/lib/clock';
-import { fmtEProjectRef, fmtErpOrderNo, fmtJobId, fmtReportNo, fmtWorkOrderNo, parseContainerNo, uid } from '@/lib/ids';
+import { fmtErpOrderNo, fmtJobId, fmtReportNo, fmtWorkOrderNo, parseContainerNo, uid } from '@/lib/ids';
 import { completeErp, erpErrors } from '@/data/erpMaster';
 import { fmtDateTime, fmtIDR } from '@/lib/format';
-import { quote } from './pricing';
+import { needsTonnage, quote } from './pricing';
 import { ApiError, assert, integrate, logAct, notifyTx, PENDING_ERP_SYNC, PENDING_SIMLAB_SYNC, type Actor, requirePerm } from './core';
 import { analysisRequestPayload, cancelSimlabRequestTx, ensureSimlabRequestTx } from './lab';
 import { generateInvoiceTx } from './billing';
@@ -64,7 +64,7 @@ export function validateOrder(db: ServerDB, input: OrderInput, opts: { requireEr
     const s = db.services[code];
     if (!s) continue;
     if (s.pricingUnit === 'per_box' && !(input.boxCount && input.boxCount > 0)) errs.push(`${s.shortName}: number of containers is required`);
-    if (s.pricingUnit === 'per_mt' && !(input.tonnage && input.tonnage > 0)) errs.push(`${s.shortName}: cargo quantity (MT) is required`);
+    if (needsTonnage(s) && !(input.tonnage && input.tonnage > 0)) errs.push(`${s.shortName}: cargo quantity (MT) is required`);
   }
   for (const c of input.containers ?? []) {
     if (!c.number?.trim()) errs.push('Container number cannot be empty');
@@ -136,7 +136,7 @@ export function createOrder(actor: Actor, input: OrderInput, source: Job['source
     tx.put('jobs', job);
     const customer = tx.must('customers', job.customerId);
     const vessel = tx.must('vessels', job.vesselId);
-    logAct(tx, actor, actor.role === 'customer' ? 'Order submitted via SIM portal' : source === 'eproject' ? 'Order imported from eProject' : 'Order created in Order Hub', 'job', id, id, `${services.map((s) => s.shortName).join(' + ')} · ${vessel.name} · ${loc.name}`);
+    logAct(tx, actor, actor.role === 'customer' ? 'Order submitted via SIM portal' : 'Order created in Order Hub', 'job', id, id, `${services.map((s) => s.shortName).join(' + ')} · ${vessel.name} · ${loc.name}`);
     notifyTx(tx, { title: `New order ${id}`, body: `${customer.name} requested ${services.map((s) => s.name).join(' + ')} at ${loc.name}.`, level: 'info', roles: ['ops'], jobId: id, link: `/cc/orders/${id}` });
     if (actor.role === 'customer') notifyTx(tx, { title: `Order received – ${id}`, body: 'Your request was received. Operations will confirm the order and assign a surveyor.', level: 'success', customerId: job.customerId, jobId: id, link: `/sim/jobs/${id}` });
     return id;
@@ -195,7 +195,7 @@ export function updateOrder(actor: Actor, jobId: string, input: OrderInput) {
 
 /**
  * Confirmation issues the work order and opens the order in the other systems with one set of ERP codes:
- * eProject project, ERP sales order and – for laboratory jobs – the SIMLAB analysis request, which carries
+ * the ERP sales order and – for laboratory jobs – the SIMLAB analysis request, which carries
  * the ERP order number so SIMLAB does not open a second order. All simulated.
  */
 export function confirmOrder(actor: Actor, jobId: string, erpInput?: Partial<ErpClassification>) {
@@ -211,10 +211,8 @@ export function confirmOrder(actor: Actor, jobId: string, erpInput?: Partial<Erp
     const customer = tx.must('customers', job.customerId);
     const now = nowIso();
     const workOrderNo = fmtWorkOrderNo(branch.code, jobId);
-    const eProjectRef = fmtEProjectRef(branch.code, jobId);
     const wo: Report = { id: `RPT-${jobId}-WO`, reportNo: fmtReportNo(jobId, 'WO'), jobId, type: 'work_order', title: 'Digital Work Order / E-Instruction', createdAt: now, createdBy: actor.id, approved: true, approvedAt: now, approvedBy: actor.id, visibleToCustomer: false };
     tx.put('reports', wo);
-    integrate(tx, 'eProject', 'outbound', 'POST /projects', 'project.created', jobId, { jobId, workOrderNo, eProjectRef, branch: branch.code, services: job.serviceCodes, value: job.pricing.subtotal });
     const erpSent = integrate(tx, 'ERP', 'outbound', 'POST /sales-orders', 'sales-order.created', jobId, {
       idempotencyKey: jobId,
       jobId,
@@ -227,9 +225,9 @@ export function confirmOrder(actor: Actor, jobId: string, erpInput?: Partial<Erp
       total: job.pricing.total,
     });
     const erpOrderNo = erpSent ? fmtErpOrderNo(jobId) : PENDING_ERP_SYNC;
-    tx.patch('jobs', jobId, { status: 'confirmed', confirmedAt: now, workOrderNo, eProjectRef, erp, erpOrderNo, reportIds: [...job.reportIds.filter((r) => r !== wo.id), wo.id], updatedAt: now });
+    tx.patch('jobs', jobId, { status: 'confirmed', confirmedAt: now, workOrderNo, erp, erpOrderNo, reportIds: [...job.reportIds.filter((r) => r !== wo.id), wo.id], updatedAt: now });
     const simlabRequestNo = ensureSimlabRequestTx(tx, jobId);
-    const refs = [`eProject ${eProjectRef}`, `ERP ${erpSent ? erpOrderNo : 'queued'}`, simlabRequestNo ? `SIMLAB ${simlabRequestNo === PENDING_SIMLAB_SYNC ? 'queued' : simlabRequestNo}` : ''].filter(Boolean).join(' · ');
+    const refs = [`ERP ${erpSent ? erpOrderNo : 'queued'}`, simlabRequestNo ? `SIMLAB ${simlabRequestNo === PENDING_SIMLAB_SYNC ? 'queued' : simlabRequestNo}` : ''].filter(Boolean).join(' · ');
     logAct(tx, actor, 'Order confirmed – digital work order issued', 'job', jobId, jobId, `${workOrderNo} · ${refs} (simulated sync) · ${fmtIDR(job.pricing.total)}`);
     notifyTx(tx, { title: `Order confirmed – ${jobId}`, body: `Work order ${workOrderNo} issued. A surveyor will be assigned shortly.`, level: 'success', customerId: job.customerId, jobId, link: `/sim/jobs/${jobId}` });
     notifyTx(tx, { title: `Ready for dispatch – ${jobId}`, body: `Assign a surveyor within ${DISPATCH_SLA_MIN / 60} h (dispatch SLA).`, level: 'info', roles: ['ops'], jobId, link: `/cc/dispatch?job=${jobId}` });

@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { Check, FlaskConical, Paperclip, Plus, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import type { Attachment, ContainerItem, Job, ServerDB, ServiceCode } from '@/data/types';
 import { quoteFor, validateOrder, type OrderInput } from '@/api/jobs';
+import { needsTonnage as serviceNeedsTonnage } from '@/api/pricing';
 import { parseContainerNo, uid } from '@/lib/ids';
 import { fmtIDR, fmtNum, fromLocalInput, toLocalInput } from '@/lib/format';
 import { nowIso, nowMs, HOUR } from '@/lib/clock';
@@ -72,7 +73,7 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
   const services = Object.values(db.services);
   const selected = f.serviceCodes.map((c) => db.services[c]).filter(Boolean);
   const needsBoxes = selected.some((s) => s.pricingUnit === 'per_box');
-  const needsTonnage = selected.some((s) => s.pricingUnit === 'per_mt');
+  const needsTonnage = selected.some(serviceNeedsTonnage);
   const containerModule = selected.some((s) => s.module === 'eir' || s.module === 'stuffing');
   const labRequired = selected.some((s) => s.labRequired);
   const q = useMemo(() => quoteFor(db, f), [db, f]);
@@ -255,7 +256,7 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
               </Field>
             )}
             {needsTonnage && (
-              <Field label="Cargo quantity" required hint="Per-MT tariff (B/L or nominated quantity)">
+              <Field label="Cargo quantity" required hint="B/L or nominated quantity">
                 <div className="relative">
                   <input type="number" min={1} className="input pr-10" value={f.tonnage ?? ''} onChange={(e) => set('tonnage', e.target.value ? Number(e.target.value) : undefined)} />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted">MT</span>
@@ -402,7 +403,7 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
               ))}
             </ul>
           )}
-          <p className="mt-3 text-2xs text-ink-muted">Mid tariffs from the supplied tariff table (configurable in Command Center → Settings). {labRequired && 'Laboratory testing is included in the workflow for the selected service.'}</p>
+          <p className="mt-3 text-2xs text-ink-muted">Per-unit tariffs from the supplied tariff table (configurable in Command Center → Settings). {labRequired && 'Laboratory testing is included in the workflow for the selected service.'}</p>
         </section>
         {errors.length > 0 && (
           <Callout tone="danger" title="Missing information">
