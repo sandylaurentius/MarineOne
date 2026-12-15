@@ -12,6 +12,8 @@ A working prototype of an integrated marine Testing, Inspection and Certificatio
 
 Everything runs in the browser. There is no server, database, API key or paid service. The interface is available in English and Bahasa Indonesia (see [Language](#language-english-and-bahasa-indonesia)).
 
+The presentation deck, in Bahasa Indonesia, is [docs/MarineOne-operating-model-proses-tata-kelola-v2.pptx](docs/MarineOne-operating-model-proses-tata-kelola-v2.pptx). Its four slides cover the operating model, the business process, roles and governance, and the Order Hub–ERP–SIMLAB integration scheme.
+
 > **Prototype notice.** All customers, vessels, people, prices, laboratory results and transactions are fictional demo data. The integrations with eProject, SIMLAB, e-Certificate, ERP, the AIS feed and INATRADE are **simulated inside the browser**. Nothing connects to SUCOFINDO or government systems. Generated PDFs carry a "NOT A VALID DOCUMENT" watermark, and virtual-account numbers are marked "DEMO – DO NOT PAY".
 
 ---
