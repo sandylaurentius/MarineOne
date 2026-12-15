@@ -337,7 +337,7 @@ All five passed with zero console errors.
 ## Deployment
 
 - `npm run build` writes static files to `dist/`. The base path is relative and routing is hash-based, so you can host the folder on any static host or in a sub-folder (GitHub Pages, Netlify, S3, IIS, Nginx) without rewrite rules.
-- Serve it over **HTTPS**. The service worker (installable PWA, offline after first load), geolocation and Web Crypto all need a secure context; `localhost` counts as one. Over plain HTTP the app still works, but GPS falls back to the labelled simulated position and evidence hashes are computed in script.
+- Serve it over **HTTPS**. The service worker (installable PWA, offline after first load), geolocation, Web Crypto and the persistent-storage request all need a secure context; `localhost` counts as one. Over plain HTTP the app still works, but GPS falls back to the labelled simulated position, evidence hashes are computed in script, and the sync centre shows persistent storage as not available. Test the DEV offline behaviour on a phone over HTTPS for the same reason, not at a local network address over HTTP.
 - Each viewer gets their own copy of the demo data. For a board presentation on one laptop, use the Demo guide's device previews, or open CC, SIM and DEV in separate windows of the same browser.
 
 ## Sources and attributions
