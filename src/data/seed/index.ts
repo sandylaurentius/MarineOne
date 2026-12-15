@@ -45,6 +45,8 @@ import { BRANCHES, buildEquipment, buildTariffs, buildUsers, buildVessels, CUSTO
 import { Rng } from './rng';
 import { quote } from '@/api/pricing';
 import { defaultRoiSignatories } from '@/api/roi';
+import { LAB_EVENT, LAB_STATUS_LABEL } from '@/api/lab';
+import { completeErp, suggestErp } from '../erpMaster';
 import { illustrationDataUrl, type IllustrationSpec } from './images';
 import { checklistItemsFor } from '../checklist';
 import { FORM_SCHEMAS, LPG_TANKS, lpgKey } from '../forms';
@@ -56,6 +58,7 @@ import {
   fmtEFaktur,
   fmtEirNo,
   fmtEProjectRef,
+  fmtErpOrderNo,
   fmtErpRef,
   fmtInvoiceNo,
   fmtJobId,
@@ -63,6 +66,7 @@ import {
   fmtReportNo,
   fmtSampleNo,
   fmtSimlabRef,
+  fmtSimlabRequestNo,
   fmtVaNumber,
   fmtWorkOrderNo,
 } from '@/lib/ids';
@@ -160,9 +164,11 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
   // Coal goes to the Banjarmasin or East Kutai coal laboratory; Bahodopi nickel ore to the mineral laboratory.
   const labBranch = (branchId: string) => (branchId === 'BR-BJM' || branchId === 'BR-BHD' ? branchId : 'BR-SGT');
   const SYSTEM = { name: 'Marine One', role: 'system' as const };
+  /** Updates pushed by SIMLAB (same actor fields as the runtime SIMLAB_ACTOR). */
+  const SIMLAB = { id: 'simlab', name: 'SIMLAB (simulated)', role: 'integration' as const };
 
   let actSeq = 0;
-  const log = (at: number, actor: User | 'system' | 'integration', app: ActivityLog['app'], action: string, entityType: string, entityId: string, jobId?: string, details?: string) => {
+  const log = (at: number, actor: User | typeof SIMLAB | 'system' | 'integration', app: ActivityLog['app'], action: string, entityType: string, entityId: string, jobId?: string, details?: string) => {
     actSeq++;
     const a: ActivityLog = {
       id: `ACT-${String(actSeq).padStart(6, '0')}`,
@@ -351,7 +357,7 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
   act({ key: 'A4', createdAt: A(33), status: 'qa_review', services: ['CTR'], customerId: 'CUS-CFF', branchId: 'BR-JKT', locationId: 'loc-priok-depot', vesselId: 'v-sexp', surveyorId: 'u-sv-nur', boxCount: 4, source: 'eproject', incompleteEvidence: true, times: { confirmed: A(32), assigned: A(31.2), accepted: A(31), started: A(6), fieldSubmitted: A(2.6) } });
   act({ key: 'A5', createdAt: A(70), status: 'qa_review', services: ['COAL', 'DRAFT'], customerId: 'CUS-MCR', branchId: 'BR-SGT', locationId: 'loc-sgt-terminal', vesselId: 'v-mspirit', surveyorId: 'u-sv-arif', tonnage: 72_400, times: { confirmed: A(69), assigned: A(68.2), accepted: A(68), started: A(60), fieldSubmitted: A(30), sampleReceived: A(27), labCompleted: A(3.5) } });
   act({ key: 'A6', createdAt: A(80), status: 'lab_testing', services: ['COAL'], customerId: 'CUS-BBE', branchId: 'BR-BJM', locationId: 'loc-bjm-taboneo', vesselId: 'v-sebuku', surveyorId: 'u-sv-taufik', tonnage: 55_000, labStatus: 'testing', times: { confirmed: A(79.5), assigned: A(78.8), accepted: A(78.5), started: A(70), fieldSubmitted: A(26), sampleReceived: A(20) } });
-  act({ key: 'A7', createdAt: A(64), status: 'lab_testing', services: ['COAL'], customerId: 'CUS-MNS', branchId: 'BR-BHD', locationId: 'loc-bhd-jetty', vesselId: 'v-cpearl', surveyorId: 'u-sv-made', tonnage: 52_000, labStatus: 'results_entered', times: { confirmed: A(63.4), assigned: A(62.6), accepted: A(62.4), started: A(50), fieldSubmitted: A(18), sampleReceived: A(12) } });
+  act({ key: 'A7', createdAt: A(64), status: 'lab_testing', services: ['COAL'], customerId: 'CUS-MNS', branchId: 'BR-BHD', locationId: 'loc-bhd-jetty', vesselId: 'v-cpearl', surveyorId: 'u-sv-made', tonnage: 52_000, labStatus: 'verification', times: { confirmed: A(63.4), assigned: A(62.6), accepted: A(62.4), started: A(50), fieldSubmitted: A(18), sampleReceived: A(12) } });
   act({ key: 'A8', createdAt: A(26), status: 'in_progress', services: ['LPG'], customerId: 'CUS-SPN', branchId: 'BR-BPN', locationId: 'loc-bpn-lpg', vesselId: 'v-lpg-sm', surveyorId: 'u-sv-irfan', times: { confirmed: A(25.6), assigned: A(25.1), accepted: A(25), started: A(2.2) } });
   act({ key: 'A9', createdAt: A(24), status: 'in_progress', services: ['PRELOAD'], customerId: 'CUS-BMU', branchId: 'BR-SBY', locationId: 'loc-perak-jamrud', vesselId: 'v-karimata', surveyorId: 'u-sv-eko', times: { confirmed: A(23.5), assigned: A(22.9), accepted: A(22.6), started: A(1.1) } });
   act({ key: 'A10', createdAt: A(40), status: 'revision', services: ['CTR'], customerId: 'CUS-NSL', branchId: 'BR-JKT', locationId: 'loc-priok-depot', vesselId: 'v-sexp', surveyorId: 'u-sv-rizky', boxCount: 25, source: 'sim_portal', times: { confirmed: A(39.4), assigned: A(38.8), accepted: A(38.6), started: A(8), fieldSubmitted: A(5), revision: A(3.4) } });
@@ -474,6 +480,8 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
       demoTag: p.demoTag,
       updatedAt: iso(Math.max(p.createdAt, ...(Object.values(t) as number[]))),
     };
+    // ERP classification: Order Hub orders carry it from creation; SIM portal orders get it from operations at confirmation.
+    if (p.status !== 'new' || p.source !== 'sim_portal') job.erp = completeErp(suggestErp(p.services, cargo.type));
     if (p.source === 'sim_portal') {
       job.attachments.push({ id: `ATT-${jobId}-1`, name: p.services.includes('CTR') || p.services.includes('STF') ? 'Container_list.txt' : 'Shipping_instruction.txt', sizeKb: 2, type: 'text/plain', uploadedAt: iso(p.createdAt), uploadedBy: creator.id, dataUrl: `data:text/plain;charset=utf-8,${encodeURIComponent(`Simulated customer attachment for ${jobId}\nCustomer: ${customer.name}\nVessel: ${vessel.name}\n(Demo file generated by Marine One seed data)`)}` });
     }
@@ -498,6 +506,12 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
       job.eProjectRef = fmtEProjectRef(branch.code, jobId);
       log(t.confirmed, ops, 'CC', 'Order confirmed – digital work order issued', 'job', jobId, jobId, `${job.workOrderNo} · quote ${Math.round(job.pricing.total).toLocaleString('en-US')} IDR`);
       if (t.confirmed > NOW - 7 * DAY) integ(t.confirmed + 2000, 'eProject', 'outbound', 'POST /projects', 'project.created', jobId, { jobId, workOrder: job.workOrderNo, branch: branch.code, services: p.services });
+      job.erpOrderNo = fmtErpOrderNo(jobId);
+      if (t.confirmed > NOW - 7 * DAY) integ(t.confirmed + 3000, 'ERP', 'outbound', 'POST /sales-orders', 'sales-order.created', jobId, { idempotencyKey: jobId, jobId, workOrderNo: job.workOrderNo, ...job.erp, total: job.pricing.total });
+      if (labRequired) {
+        job.simlabRequestNo = fmtSimlabRequestNo(branchById[labBranch(p.branchId)].code, jobId);
+        if (t.confirmed > NOW - 7 * DAY) integ(t.confirmed + 4000, 'SIMLAB', 'outbound', 'POST /analysis-requests', 'analysis-request.created', jobId, { idempotencyKey: jobId, jobId, erpOrderNo: job.erpOrderNo, ...job.erp, cargo: job.cargo.description, quantity: job.cargo.quantity });
+      }
       const woReport: Report = { id: `RPT-${jobId}-WO`, reportNo: fmtReportNo(jobId, 'WO'), jobId, type: 'work_order', title: 'Digital Work Order / E-Instruction', createdAt: iso(t.confirmed), createdBy: ops.id, approved: true, approvedAt: iso(t.confirmed), approvedBy: ops.id, visibleToCustomer: false };
       put('reports', woReport);
       job.reportIds.push(woReport.id);
@@ -774,6 +788,19 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
     const labUser = labFor(p.branchId);
     const status: LabSample['status'] = p.labStatus ?? (t.labCompleted ? 'coa_issued' : 'received');
     const spec: LabSample['spec'] = isMineral ? { Ni: { min: 1.6 }, Fe: { max: 35 }, MC: { max: 35 }, SiO2: { max: 42 } } : { TM: { max: 32 }, IM: { max: 18 }, Ash: { max: 8 }, VM: {}, FC: {}, TS: { max: 0.8 }, 'GCV (adb)': {}, 'GCV (gar)': { min: 4200 } };
+    // SIMLAB progress updates (webhooks) between registration and the COA – fixed offsets, no rng draws.
+    const registered = t.fieldSubmitted! + 10 * MIN;
+    const received = t.sampleReceived;
+    const verifyAt = status === 'verification' ? A(1.5) : t.labCompleted ? t.labCompleted - 2 * HOUR : undefined;
+    const steps: [LabSample['status'], number | undefined][] = [
+      ['in_transit', registered],
+      ['received', received],
+      ['preparation', received !== undefined ? received + 1.5 * HOUR : undefined],
+      ['testing', received !== undefined ? received + 4 * HOUR : undefined],
+      ['verification', verifyAt],
+      ['coa_issued', t.labCompleted],
+    ];
+    const reached = steps.slice(0, steps.findIndex(([st]) => st === status) + 1).filter((x): x is [LabSample['status'], number] => x[1] !== undefined);
     const sample: LabSample = {
       id: `SMP-${job.id}`,
       sampleNo: fmtSampleNo(bcode, 2027, seq.sample),
@@ -789,30 +816,42 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
       status,
       spec,
       simlabRef: fmtSimlabRef(bcode, 2027, seq.sample),
-      updatedAt: iso(t.labCompleted ?? t.sampleReceived ?? t.fieldSubmitted!),
+      simlabRequestNo: job.simlabRequestNo,
+      apiStatus: 'sent',
+      events: reached.map(([st, at]) => ({ status: st, at: iso(at) })),
+      updatedAt: iso(reached[reached.length - 1][1]),
     };
     if (status === 'coa_issued') {
       sample.coaNo = fmtCoaNo(bcode, 2027, seq.sample);
       sample.coaIssuedAt = iso(t.labCompleted!);
     }
     put('labSamples', sample);
-    if (t.fieldSubmitted! > NOW - 7 * DAY) integ(t.fieldSubmitted! + 10 * MIN, 'SIMLAB', 'outbound', 'POST /samples', 'sample.registered', job.id, { sampleNo: sample.sampleNo, simlabRef: sample.simlabRef, lab: sample.lab });
-    if (t.sampleReceived) log(t.sampleReceived, labUser, 'CC', 'Sample received at laboratory', 'labSample', sample.id, job.id, `${sample.sampleNo} · seal ${sample.sealNo}`);
-    if (status === 'results_entered' || status === 'verified' || status === 'coa_issued') {
+    if (t.fieldSubmitted! > NOW - 7 * DAY) integ(registered, 'SIMLAB', 'outbound', 'POST /analysis-requests/{id}/samples', 'sample.registered', job.id, { idempotencyKey: sample.sampleNo, simlabRequestNo: sample.simlabRequestNo, sampleNo: sample.sampleNo, simlabRef: sample.simlabRef, seal: sample.sealNo, laboratory: sample.lab });
+    log(registered, sv, 'DEV', 'Sample registered in SIMLAB by API (simulated)', 'labSample', sample.id, job.id, `${sample.sampleNo} · seal ${sample.sealNo}`);
+    for (const ev of sample.events.slice(1)) {
+      if (ev.status === 'coa_issued') continue;
+      log(Date.parse(ev.at), SIMLAB, 'INTEGRATION', `SIMLAB progress: ${LAB_STATUS_LABEL[ev.status]}`, 'labSample', sample.id, job.id, sample.sampleNo);
+      if (Date.parse(ev.at) > NOW - 7 * DAY) integ(Date.parse(ev.at), 'SIMLAB', 'inbound', 'POST /webhooks/simlab', LAB_EVENT[ev.status], job.id, { simlabRequestNo: sample.simlabRequestNo, sampleNo: sample.sampleNo, status: ev.status });
+    }
+    // Results reach Marine One only with the COA. The draw happens for every status that used to hold results
+    // so the random sequence – and every record generated after this one – stays the same.
+    if (status === 'verification' || status === 'coa_issued') {
       const values: Record<string, number> = isMineral
         ? { Ni: +rng.float(1.62, 1.95).toFixed(2), Fe: +rng.float(14, 24).toFixed(2), MC: +rng.float(28, 34).toFixed(2), SiO2: +rng.float(32, 40).toFixed(2), MgO: +rng.float(18, 26).toFixed(2) }
         : coalValues();
-      const enteredAt = status === 'results_entered' ? A(1.5) : t.labCompleted! - 2 * HOUR;
-      const res: LabResult = { id: `RES-${job.id}`, sampleId: sample.id, jobId: job.id, values, enteredBy: labUser.id, enteredAt: iso(enteredAt), verifiedBy: status === 'results_entered' ? undefined : labUser.id === 'u-lab-02' ? 'u-lab-01' : 'u-lab-02', verifiedAt: status === 'results_entered' ? undefined : iso(t.labCompleted! - 20 * MIN) };
-      put('labResults', res);
-      log(enteredAt, labUser, 'CC', 'Laboratory results entered', 'labResult', res.id, job.id, Object.entries(values).slice(0, 4).map(([k, v]) => `${k} ${v}`).join(' · '));
+      if (status === 'coa_issued') {
+        const analyst = labUser;
+        const verifier = labUser.id === 'u-lab-02' ? userById['u-lab-01'] : userById['u-lab-02'];
+        const res: LabResult = { id: `RES-${job.id}`, sampleId: sample.id, jobId: job.id, values, receivedAt: iso(t.labCompleted!), analyst: analyst.name, verifiedBy: verifier.name };
+        put('labResults', res);
+      }
     }
     if (status === 'coa_issued') {
-      log(t.labCompleted!, labUser, 'CC', 'Results verified – Certificate of Analysis issued', 'labSample', sample.id, job.id, sample.coaNo);
-      const coa: Report = { id: `RPT-${job.id}-COA`, reportNo: sample.coaNo!, jobId: job.id, type: 'coa', title: 'Certificate of Analysis (SIMLAB)', createdAt: iso(t.labCompleted!), createdBy: labUser.id, approved: !!t.certified, approvedAt: t.certified ? iso(t.certified) : undefined, approvedBy: t.certified ? qaFor(p.branchId).id : undefined, visibleToCustomer: !!t.certified };
+      log(t.labCompleted!, SIMLAB, 'INTEGRATION', 'Certificate of Analysis received from SIMLAB', 'labSample', sample.id, job.id, sample.coaNo);
+      const coa: Report = { id: `RPT-${job.id}-COA`, reportNo: sample.coaNo!, jobId: job.id, type: 'coa', title: 'Certificate of Analysis (issued by SIMLAB)', createdAt: iso(t.labCompleted!), createdBy: SIMLAB.id, approved: !!t.certified, approvedAt: t.certified ? iso(t.certified) : undefined, approvedBy: t.certified ? qaFor(p.branchId).id : undefined, visibleToCustomer: !!t.certified };
       put('reports', coa);
       job.reportIds.push(coa.id);
-      if (t.labCompleted! > NOW - 7 * DAY) integ(t.labCompleted!, 'SIMLAB', 'inbound', 'POST /webhooks/results', 'coa.issued', job.id, { sampleNo: sample.sampleNo, coaNo: sample.coaNo });
+      if (t.labCompleted! > NOW - 7 * DAY) integ(t.labCompleted!, 'SIMLAB', 'inbound', 'POST /webhooks/simlab', 'coa.issued', job.id, { simlabRequestNo: sample.simlabRequestNo, sampleNo: sample.sampleNo, coaNo: sample.coaNo, coaPdf: `GET /coa/${sample.coaNo}/pdf` });
     }
   }
 
@@ -869,7 +908,7 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
         const pay: Payment = { id: `PAY-${job.id}`, invoiceId: inv.id, jobId: job.id, amount: inv.total, paidAt: iso(paidAt), method: 'Virtual Account', reference: `VA-TRX-${String(seq.invoice * 7919).padStart(8, '0')}`, recordedBy: 'u-fin-01' };
         put('payments', pay);
         log(paidAt, userById['u-fin-01'], 'CC', 'Payment received (virtual account)', 'payment', pay.id, job.id, `${inv.invoiceNo} · ${inv.total.toLocaleString('en-US')} IDR`);
-        if (paidAt > NOW - 7 * DAY) integ(paidAt, 'ERP Pranata', 'inbound', 'POST /webhooks/payments', 'payment.settled', job.id, { invoiceNo: inv.invoiceNo, amount: inv.total });
+        if (paidAt > NOW - 7 * DAY) integ(paidAt, 'ERP', 'inbound', 'POST /webhooks/payments', 'payment.settled', job.id, { invoiceNo: inv.invoiceNo, amount: inv.total });
       }
     }
     if (inv.status === 'issued' && pastDue) {
@@ -878,8 +917,8 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
     }
     put('invoices', inv);
     job.invoiceId = inv.id;
-    log(issued, issued - t.closed! < 30 * MIN ? 'integration' : userById['u-fin-01'], 'CC', issued - t.closed! < 30 * MIN ? 'Invoice generated automatically (ERP Pranata)' : 'Invoice issued manually', 'invoice', inv.id, job.id, `${inv.invoiceNo} · ${inv.total.toLocaleString('en-US')} IDR`);
-    if (issued > NOW - 7 * DAY) integ(issued, 'ERP Pranata', 'outbound', 'POST /ar/invoices', 'invoice.created', job.id, { invoiceNo: inv.invoiceNo, erpRef: inv.erpRef, total: inv.total, va: inv.vaNumber });
+    log(issued, issued - t.closed! < 30 * MIN ? 'integration' : userById['u-fin-01'], 'CC', issued - t.closed! < 30 * MIN ? 'Invoice generated automatically (ERP)' : 'Invoice issued manually', 'invoice', inv.id, job.id, `${inv.invoiceNo} · ${inv.total.toLocaleString('en-US')} IDR`);
+    if (issued > NOW - 7 * DAY) integ(issued, 'ERP', 'outbound', 'POST /ar/invoices', 'invoice.created', job.id, { invoiceNo: inv.invoiceNo, erpRef: inv.erpRef, total: inv.total, va: inv.vaNumber });
   }
 
   /* ---------------- Featured job MO-2027-000128 ---------------- */
@@ -1012,9 +1051,9 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
   notify(A(0.2), { title: `Dispatch SLA: < 1 h left – ${J('A13')}`, body: 'Draft survey MV Morowali Ore (Bahodopi anchorage), urgent.', level: 'warning', roles: ['ops'], jobId: J('A13'), link: '/cc/dispatch' });
   notify(A(1.4), { title: `Field report ready for QA – ${J('A3')}`, body: 'Budi Santoso submitted container survey (12 boxes) for MV Nusantara Star.', level: 'info', roles: ['qaqc'], jobId: J('A3'), link: `/cc/qa/${J('A3')}` });
   notify(A(2.6), { title: `Field report ready for QA – ${J('A4')}`, body: 'Imported legacy upload – check evidence completeness.', level: 'warning', roles: ['qaqc'], jobId: J('A4'), link: `/cc/qa/${J('A4')}` });
-  notify(A(3.5), { title: `COA issued – ${J('A5')}`, body: 'Lab results verified (SIMLAB). Coal + draft survey ready for QA/QC and LS.', level: 'success', roles: ['qaqc', 'ops'], jobId: J('A5'), link: `/cc/qa/${J('A5')}` });
-  notify(A(1.5), { title: 'Lab results awaiting verification', body: `Nickel ore sample for ${J('A7')} – results entered by analyst.`, level: 'info', roles: ['lab'], jobId: J('A7'), link: '/cc/lab' });
-  notify(A(20), { title: 'Sample received', body: `Coal sample for ${J('A6')} received at Banjarmasin Coal Laboratory (demo).`, level: 'info', roles: ['lab'], jobId: J('A6'), link: '/cc/lab' }, true);
+  notify(A(3.5), { title: `COA received – ${J('A5')}`, body: 'COA issued by SIMLAB. Coal + draft survey ready for QA/QC and LS.', level: 'success', roles: ['qaqc', 'ops'], jobId: J('A5'), link: `/cc/qa/${J('A5')}` });
+  notify(A(1.5), { title: 'SIMLAB: results in verification', body: `Nickel ore sample for ${J('A7')} – verification is in progress in SIMLAB.`, level: 'info', roles: ['lab'], jobId: J('A7'), link: '/cc/lab' });
+  notify(A(20), { title: 'SIMLAB: sample received', body: `Coal sample for ${J('A6')} received at Banjarmasin Coal Laboratory (demo).`, level: 'info', roles: ['lab'], jobId: J('A6'), link: '/cc/lab' }, true);
   notify(A(3.4), { title: `Revision requested – ${J('A10')}`, body: 'QA/QC: retake left side wall damage photo with scale; confirm seal number.', level: 'warning', userIds: ['u-sv-rizky'], jobId: J('A10'), link: `/dev/jobs/${J('A10')}` });
   notify(A(1.4), { title: `Submitted to QA/QC – ${J('A3')}`, body: 'Your report is waiting for technical review.', level: 'info', userIds: ['u-sv-budi'], jobId: J('A3'), link: `/dev/jobs/${J('A3')}` }, true);
   notify(A(6), { title: 'Intermediate draft completed – LHV team notified', body: `${J('A15')} · MV Borneo Pride ≈ 24,800 MT loaded.`, level: 'info', userIds: ['u-sv-agus'], roles: ['ops'], jobId: J('A15'), link: `/dev/jobs/${J('A15')}` });
@@ -1026,7 +1065,7 @@ function buildSeed(mode: DbMeta['demoMode']): ServerDB {
 
   // AIS feed heartbeat messages
   for (let h = 0; h < 24; h += 2) integ(A(h) - 5 * MIN, 'AIS Feed', 'inbound', 'GET /positions?area=ID', 'positions.batch', undefined, { vessels: vessels.length, source: 'simulated AIS' });
-  integ(A(30), 'ERP Pranata', 'outbound', 'POST /ar/invoices', 'invoice.created', undefined, { error: 'Timeout 30s – retried' }, 'retried');
+  integ(A(30), 'ERP', 'outbound', 'POST /ar/invoices', 'invoice.created', undefined, { error: 'Timeout 30s – retried' }, 'retried');
 
   /* ---------------- Device heartbeats & SOS history ---------------- */
 

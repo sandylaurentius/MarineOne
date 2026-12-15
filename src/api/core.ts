@@ -1,6 +1,6 @@
 /**
  * Virtual backend core: actor context, audit log, notifications and the
- * simulated integration layer (eProject, SIMLAB, e-Certificate, ERP Pranata,
+ * simulated integration layer (eProject, SIMLAB, e-Certificate, ERP,
  * AIS feed, DEV sync). Integrations are SIMULATED: nothing leaves the browser.
  */
 import type { ActivityLog, IntegrationMessage, IntegrationSystem, Notification, RoleKey, User } from '@/data/types';
@@ -18,6 +18,12 @@ export interface Actor {
 
 export const SYSTEM_ACTOR: Actor = { id: 'system', name: 'Marine One', role: 'system', app: 'SYSTEM' };
 export const INTEGRATION_ACTOR: Actor = { id: 'integration', name: 'Integration layer', role: 'integration', app: 'INTEGRATION' };
+/** Updates that SIMLAB pushes back (progress, results, COA) are logged under this actor. */
+export const SIMLAB_ACTOR: Actor = { id: 'simlab', name: 'SIMLAB (simulated)', role: 'integration', app: 'INTEGRATION' };
+
+/** Placeholder numbers while a system is unreachable; the integration retry replaces them. */
+export const PENDING_ERP_SYNC = 'PENDING-ERP-SYNC';
+export const PENDING_SIMLAB_SYNC = 'PENDING-SIMLAB-SYNC';
 
 export function actorOf(user: User, app: ActivityLog['app']): Actor {
   return { id: user.id, name: user.name, role: user.role, app };

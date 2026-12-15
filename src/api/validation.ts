@@ -132,7 +132,7 @@ export function evaluateJob(input: JobEvaluationInput): { items: CheckItem[]; ok
   items.push({ key: 'findings', group: 'Report', label: 'Findings / remarks written', ok: (findings ?? '').trim().length >= 15, detail: (findings ?? '').trim().length < 15 ? 'At least 15 characters' : undefined, target: 'submit' });
   if (input.stage === 'submit') items.push({ key: 'declaration', group: 'Report', label: 'Surveyor declaration accepted', ok: !!declaration?.accepted, target: 'submit' });
 
-  if (input.stage === 'approve' && job.labRequired) items.push({ key: 'lab', group: 'Laboratory', label: 'Laboratory results verified and COA issued (SIMLAB)', ok: !!input.labVerified, target: 'lab' });
+  if (input.stage === 'approve' && job.labRequired) items.push({ key: 'lab', group: 'Laboratory', label: 'Certificate of Analysis received from SIMLAB', ok: !!input.labVerified, target: 'lab' });
 
   const okCount = items.filter((i) => i.ok).length;
   const failed = items.filter((i) => !i.ok);

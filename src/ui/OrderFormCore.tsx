@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { Check, FlaskConical, Paperclip, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, FlaskConical, Paperclip, Plus, Sparkles, Trash2, Wand2, X } from 'lucide-react';
 import type { Attachment, ContainerItem, Job, ServerDB, ServiceCode } from '@/data/types';
 import { quoteFor, validateOrder, type OrderInput } from '@/api/jobs';
 import { parseContainerNo, uid } from '@/lib/ids';
@@ -8,6 +8,8 @@ import { fmtIDR, fmtNum, fromLocalInput, toLocalInput } from '@/lib/format';
 import { nowIso, nowMs, HOUR } from '@/lib/clock';
 import { Callout, Field } from './kit';
 import { toast } from './toast';
+import { ErpFields } from './ErpFields';
+import { suggestErp } from '@/data/erpMaster';
 
 const CARGO_TYPES = ['Containers', 'Steam coal', 'Nickel ore', 'LPG', 'Fuel oil / bunker', 'General cargo', 'Steel products', 'Vessel (condition survey)', 'Other'];
 const SIZE: ContainerItem['size'][] = ['20', '40', '45'];
@@ -55,6 +57,7 @@ function fromJob(j?: Job): OrderInput & { tonnageStr?: string } {
     customerRef: j.customerRef,
     attachments: j.attachments,
     priority: j.priority,
+    erp: j.erp,
   };
 }
 
@@ -73,6 +76,9 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
   const containerModule = selected.some((s) => s.module === 'eir' || s.module === 'stuffing');
   const labRequired = selected.some((s) => s.labRequired);
   const q = useMemo(() => quoteFor(db, f), [db, f]);
+  // ERP classification (Order Hub only): follows the services and cargo type until the operator changes it.
+  const erpSuggestion = useMemo(() => suggestErp(f.serviceCodes, f.cargo.type), [f.serviceCodes, f.cargo.type]);
+  const erpValue = f.erp ?? erpSuggestion;
   const vessel = db.vessels[f.vesselId];
   const vessels = Object.values(db.vessels).sort((a, b) => a.name.localeCompare(b.name));
   const branches = Object.values(db.branches);
@@ -125,8 +131,9 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
       boxCount: needsBoxes ? f.boxCount || (f.containers?.filter((c) => c.number.trim()).length ?? 0) || undefined : undefined,
       tonnage: needsTonnage ? f.tonnage : undefined,
       cargo: { ...f.cargo, quantity: needsTonnage ? f.tonnage : undefined, unit: needsTonnage ? 'MT' : undefined },
+      erp: mode === 'cc' ? erpValue : undefined,
     };
-    const errs = validateOrder(db, input);
+    const errs = validateOrder(db, input, { requireErp: mode === 'cc' });
     setErrors(errs);
     if (errs.length) {
       toast.error('Please complete the order form', errs);
@@ -173,7 +180,7 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-2xs text-ink-muted">
-                    <span>{s.segment}</span>·<span>{s.pricingUnit === 'per_box' ? 'per box' : s.pricingUnit === 'per_mt' ? 'per MT' : 'per survey'}</span>
+                    <span>{s.segment}</span>·<span>{s.pricingUnit === 'per_box' ? 'per box' : s.pricingUnit === 'per_mt' ? 'per MT' : s.pricingUnit === 'per_transfer' ? 'per transfer' : 'per survey'}</span>
                     {s.labRequired && (
                       <span className="inline-flex items-center gap-0.5 text-violet-700">
                         <FlaskConical className="h-3 w-3" /> lab
@@ -243,7 +250,7 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
               </select>
             </Field>
             {needsBoxes && (
-              <Field label="Number of containers (boxes)" required hint="Per-box tariff with volume tiers">
+              <Field label="Number of containers (boxes)" required hint="Per-box tariff">
                 <input type="number" min={1} className="input" value={f.boxCount ?? ''} onChange={(e) => set('boxCount', e.target.value ? Number(e.target.value) : undefined)} />
               </Field>
             )}
@@ -330,6 +337,26 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
             </div>
           </div>
         </section>
+
+        {mode === 'cc' && (
+          <section className="card p-4">
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="section-title">4. ERP classification</h3>
+                <p className="mt-0.5 text-2xs text-ink-muted">Sent unchanged to ERP (sales order) and, for laboratory services, to SIMLAB (analysis request) – simulated.</p>
+              </div>
+              {f.erp && (
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => set('erp', undefined)}>
+                  <Wand2 className="h-3.5 w-3.5" /> Use suggestion
+                </button>
+              )}
+            </div>
+            <ErpFields value={erpValue} onChange={(v) => set('erp', v)} errors={errors} />
+            <p className="mt-2 text-2xs text-ink-muted">
+              {f.erp ? 'Set by you.' : 'Suggested from the selected services and cargo type – check before saving.'} Demo master data: replace with the ERP master list that SIMLAB also uses.
+            </p>
+          </section>
+        )}
       </div>
 
       <aside className="space-y-4 xl:sticky xl:top-[72px] xl:self-start">
@@ -375,7 +402,7 @@ export function OrderFormCore({ db, mode, customerId, initial, userId, submitLab
               ))}
             </ul>
           )}
-          <p className="mt-3 text-2xs text-ink-muted">Illustrative demo tariffs (configurable in Command Center → Settings). {labRequired && 'Laboratory testing is included in the workflow for the selected service.'}</p>
+          <p className="mt-3 text-2xs text-ink-muted">Mid tariffs from the supplied tariff table (configurable in Command Center → Settings). {labRequired && 'Laboratory testing is included in the workflow for the selected service.'}</p>
         </section>
         {errors.length > 0 && (
           <Callout tone="danger" title="Missing information">

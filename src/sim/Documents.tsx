@@ -132,7 +132,7 @@ export default function SimDocuments() {
               </div>
             )}
           </div>
-          <p className="mt-2 text-2xs text-ink-muted">Virtual account numbers are generated for the demonstration and are not connected to any bank. Payments are recorded by SUCOFINDO Finance (ERP Pranata – simulated).</p>
+          <p className="mt-2 text-2xs text-ink-muted">Virtual account numbers are generated for the demonstration and are not connected to any bank. Payments are recorded by SUCOFINDO Finance (ERP – simulated).</p>
         </>
       )}
     </div>

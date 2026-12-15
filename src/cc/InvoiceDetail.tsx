@@ -124,7 +124,7 @@ export default function InvoiceDetail() {
                       <td className="whitespace-nowrap text-xs">{fmtDateTime(p.paidAt)}</td>
                       <td className="text-xs">{p.method}</td>
                       <td className="font-mono text-2xs">{p.reference}</td>
-                      <td className="text-xs">{db.users[p.recordedBy]?.name ?? 'ERP Pranata (sim.)'}</td>
+                      <td className="text-xs">{db.users[p.recordedBy]?.name ?? 'ERP (sim.)'}</td>
                       <td className="num text-right font-medium">{fmtIDR(p.amount)}</td>
                     </tr>
                   ))}
@@ -146,7 +146,7 @@ export default function InvoiceDetail() {
               ]}
             />
           </Card>
-          <Card title="ERP Pranata & tax" actions={<SimTag />}>
+          <Card title="ERP & tax" actions={<SimTag />}>
             <KV
               items={[
                 ['ERP reference', <span className="font-mono text-xs">{inv.erpRef}</span>],

@@ -70,7 +70,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: 'Commercial',
     items: [
-      { to: '/cc/billing', label: 'Billing · ERP Pranata', icon: Receipt, code: 'A9', count: (db) => Object.values(db.jobs).filter((j) => j.status === 'certified').length },
+      { to: '/cc/billing', label: 'Billing · ERP', icon: Receipt, code: 'A9', count: (db) => Object.values(db.jobs).filter((j) => j.status === 'certified').length },
       { to: '/cc/complaints', label: 'Customer Complaints', icon: MessageSquareWarning, count: (db) => Object.values(db.complaints).filter((c) => c.status === 'open' || c.status === 'in_progress').length },
     ],
   },

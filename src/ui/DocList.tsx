@@ -106,7 +106,7 @@ export function DocRow({ d, jobId }: { d: DocEntry; jobId: string }) {
           {d.at ? ` · ${fmtDateTime(d.at)}` : ''}
         </p>
       </div>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         <Badge tone={d.status === 'approved' || d.status === 'issued' ? 'teal' : d.status === 'draft' ? 'amber' : 'gray'}>{d.label ?? (d.status === 'draft' ? 'Pending QA/QC' : d.status)}</Badge>
         <div className="flex gap-1">
           <button

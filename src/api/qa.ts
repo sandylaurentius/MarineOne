@@ -1,5 +1,5 @@
 /** QA/QC review, revision loop and e-Certificate issuance (e-Certificate system SIMULATED). */
-import type { Certificate, ServerDB } from '@/data/types';
+import type { Certificate, Job, ServerDB } from '@/data/types';
 import { commit } from '@/store/db';
 import { nowIso, nowMs, wibParts } from '@/lib/clock';
 import { fmtCertNo, fmtECertRef, uid } from '@/lib/ids';
@@ -7,6 +7,7 @@ import { summarizeSurvey } from '@/lib/draftSurvey';
 import { verificationCode } from '@/data/seed';
 import { ApiError, assert, integrate, logAct, notifyTx, type Actor, requirePerm } from './core';
 import { evaluateJob } from './validation';
+import { LAB_STATUS_LABEL } from './lab';
 
 export function qaEvaluation(db: ServerDB, jobId: string) {
   const job = db.jobs[jobId];
@@ -28,6 +29,56 @@ export function qaEvaluation(db: ServerDB, jobId: string) {
     labVerified,
     stage: 'approve',
   });
+}
+
+export interface PackageItem {
+  key: string;
+  label: string;
+  /** System the document comes from. */
+  source: string;
+  number?: string;
+  state: 'ready' | 'waiting' | 'later' | 'missing';
+  note: string;
+  /** Released to the SIM customer portal. */
+  released: boolean;
+}
+
+/**
+ * The documents the customer receives for a job, consolidated at QA/QC review: the field report from DEV, the
+ * COA from SIMLAB (laboratory jobs), the e-Certificate issued on approval and the ERP invoice issued on closing.
+ * Approval releases the reports and the certificate to the SIM portal together.
+ */
+export function customerPackage(db: ServerDB, job: Job): PackageItem[] {
+  const reports = Object.values(db.reports).filter((r) => r.jobId === job.id);
+  const field = reports.find((r) => r.type === 'eir' || r.type === 'draft_survey' || r.type === 'inspection');
+  const coa = reports.find((r) => r.type === 'coa');
+  const sample = Object.values(db.labSamples).find((x) => x.jobId === job.id);
+  const cert = job.certificateId ? db.certificates[job.certificateId] : undefined;
+  const inv = job.invoiceId ? db.invoices[job.invoiceId] : undefined;
+  const items: PackageItem[] = [
+    {
+      key: 'field',
+      label: field?.title ?? 'Field report',
+      source: 'DEV',
+      number: field?.reportNo,
+      state: field ? 'ready' : 'missing',
+      note: !field ? 'Not submitted from DEV yet' : field.visibleToCustomer ? 'Released to the customer' : 'Received – released on approval',
+      released: !!field?.visibleToCustomer,
+    },
+  ];
+  if (job.labRequired)
+    items.push({
+      key: 'coa',
+      label: 'Certificate of Analysis',
+      source: 'SIMLAB',
+      number: coa?.reportNo,
+      state: coa ? 'ready' : 'waiting',
+      note: coa ? (coa.visibleToCustomer ? 'Released to the customer' : 'Received from SIMLAB – released on approval') : sample ? `Waiting for SIMLAB: ${LAB_STATUS_LABEL[sample.status]}` : 'Waiting for the sample',
+      released: !!coa?.visibleToCustomer,
+    });
+  items.push({ key: 'certificate', label: 'e-Certificate', source: 'e-Certificate', number: cert?.certNo, state: cert ? 'ready' : 'later', note: cert ? 'Issued and released to the customer' : 'Issued on approval', released: !!cert && cert.status === 'valid' });
+  items.push({ key: 'invoice', label: 'Invoice', source: 'ERP', number: inv?.invoiceNo, state: inv ? 'ready' : 'later', note: inv ? 'Issued and released to the customer' : 'Issued when the job is closed', released: !!inv });
+  return items;
 }
 
 export function qaComment(actor: Actor, jobId: string, text: string) {
@@ -100,7 +151,7 @@ export function qaApprove(actor: Actor, jobId: string, note: string) {
     }
     logAct(tx, actor, 'QA/QC approved – e-Certificate issued', 'certificate', cert.id, jobId, `${cert.certNo} · e-Certificate ${cert.eCertRef} (simulated)`);
     notifyTx(tx, { title: `Certificate issued – ${jobId}`, body: `${cert.title} ${cert.certNo} is available in Documents.`, level: 'success', customerId: job.customerId, jobId, link: `/sim/jobs/${jobId}` });
-    notifyTx(tx, { title: `Ready to close – ${jobId}`, body: 'Certificate issued. Close the job to trigger invoicing (ERP Pranata).', level: 'success', roles: ['ops'], jobId, link: `/cc/orders/${jobId}` });
+    notifyTx(tx, { title: `Ready to close – ${jobId}`, body: 'Certificate issued. Close the job to trigger invoicing (ERP).', level: 'success', roles: ['ops'], jobId, link: `/cc/orders/${jobId}` });
     if (job.surveyorId) notifyTx(tx, { title: `Report approved – ${jobId}`, body: `QA/QC approved your report. Certificate ${cert.certNo}.`, level: 'success', userIds: [job.surveyorId], jobId });
     return cert;
   });

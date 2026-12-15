@@ -14,7 +14,7 @@ const ENTRIES: { app: AppKey; title: string; tagline: string; body: string; icon
     app: 'cc',
     title: 'Command Center',
     tagline: 'Plan, dispatch, review and bill – one Job ID',
-    body: 'Executive dashboard, national operations map, Order Hub, dispatch, survey operations, SIMLAB, QA/QC, ERP Pranata billing and operational excellence KPIs.',
+    body: 'Executive dashboard, national operations map, Order Hub, dispatch, survey operations, SIMLAB, QA/QC, ERP billing and operational excellence KPIs.',
     icon: Monitor,
     device: 'Desktop · 1440 px',
     personas: ['u-exec-01', 'u-ops-01', 'u-qa-01', 'u-lab-01', 'u-fin-01'],
@@ -156,7 +156,7 @@ export default function Entry() {
             <ClipboardCheck className="mt-0.5 h-5 w-5 shrink-0 text-teal-600" />
             <div>
               <p className="text-[13px] font-semibold text-ink">One Job ID across the ecosystem</p>
-              <p className="text-xs text-ink-muted">eProject · SIMLAB · e-Certificate · ERP Pranata · AIS vessel feed · DEV device sync</p>
+              <p className="text-xs text-ink-muted">eProject · SIMLAB · e-Certificate · ERP · AIS vessel feed · DEV device sync</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">

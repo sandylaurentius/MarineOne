@@ -1,4 +1,4 @@
-// E2E: second demo – MO-2027-000126 coal sampling + draft survey (DEV tablet 1024×768) → SIMLAB → COA → QA.
+// E2E: second demo – MO-2027-000126 coal sampling + draft survey (DEV tablet 1024×768) → SIMLAB request & progress → COA from SIMLAB → QA.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -168,54 +168,42 @@ async function expectDownload(page, trigger, label) {
       await dev.getByText('Report submitted').first().waitFor();
     });
 
-    await step('7. CC Lab: receive → prepare → test', cc, async () => {
+    await step('7. CC Lab: sample registered to the SIMLAB request; no result entry in Marine One', cc, async () => {
       await go(cc, `#/cc/lab?job=${JID}`);
-      const recv = cc.getByRole('button', { name: /Receive sample/ });
-      await recv.waitFor({ timeout: 60000 });
-      await recv.click();
-      await cc.getByRole('button', { name: /Start preparation/ }).click();
-      await cc.getByRole('button', { name: /Start testing/ }).click();
-      await cc.getByRole('button', { name: /Save results/ }).waitFor();
+      // the detail must be this job's sample (it arrives through DEV sync)
+      await cc.locator('section.card a', { hasText: JID }).first().waitFor({ timeout: 60000 });
+      const sim = cc.getByRole('button', { name: /Simulate SIMLAB update: Received by lab/ });
+      await sim.waitFor({ timeout: 10000 });
+      await cc.getByText(/SL-REQ\/BJM\//).first().waitFor();
+      if (await cc.locator('main input[type="number"], main input[inputmode="decimal"]').count()) throw new Error('Result inputs are still shown on the Lab page');
+      const sent = cc.locator('li', { hasText: 'sample.registered' }).first();
+      await sent.waitFor();
+      await shot(cc, '07-cc-lab-simlab');
     });
 
-    await step('8. CC Lab: enter results (GCV gar computed), verify, issue COA', cc, async () => {
-      const vals = [
-        [/Total moisture/i, '28.4'],
-        [/Inherent moisture/i, '14.2'],
-        [/^Ash/i, '5.6'],
-        [/Volatile/i, '39.8'],
-        [/sulphur|sulfur/i, '0.32'],
-        [/GCV|calorific/i, '5650'],
-      ];
-      const rows = cc.locator('table tbody tr');
-      let filled = 0;
-      for (let i = 0; i < (await rows.count()); i++) {
-        const r = rows.nth(i);
-        const input = r.locator('input');
-        if (!(await input.count()) || !(await input.first().isEnabled())) continue;
-        const label = (await r.locator('td').first().innerText()).trim();
-        const v = vals.find(([re]) => re.test(label));
-        if (v) {
-          await input.first().fill(v[1]);
-          filled++;
-        }
+    await step('8. SIMLAB updates (demo control) → COA received → job in QA/QC', cc, async () => {
+      for (const next of ['Received by lab', 'Sample preparation', 'Analysis', 'Verification', 'COA issued']) {
+        if (!(await cc.locator('section.card a', { hasText: JID }).count())) throw new Error('Lab page no longer shows ' + JID);
+        const sim = cc.getByRole('button', { name: new RegExp(`Simulate SIMLAB update: ${next}`) });
+        await sim.waitFor({ timeout: 10000 });
+        await sim.click();
+        await cc.waitForTimeout(250);
       }
-      if (filled < 5) throw new Error(`Only ${filled} result fields filled`);
-      await cc.waitForTimeout(300);
-      await shot(cc, '08-cc-lab-results');
-      await cc.getByRole('button', { name: /Save results/ }).click();
-      await cc.getByRole('button', { name: /Verify results/ }).click();
-      await cc.getByRole('button', { name: /Issue COA/ }).click();
-      await cc.getByText('Certificate of Analysis issued').first().waitFor();
+      await cc.getByText('COA received from SIMLAB').first().waitFor();
+      if (await cc.getByRole('button', { name: /Simulate SIMLAB update/ }).count()) throw new Error('Simulator still offered after the COA');
+      await cc.getByText(/Analyst .* verified by .* \(in SIMLAB\)/).first().waitFor();
       const r = await expectDownload(cc, () => cc.getByRole('button', { name: /COA PDF/ }).click(), 'COA');
       console.log(`\n     downloaded ${path.basename(r.file)} (${(r.size / 1024).toFixed(0)} KB)`);
-      await shot(cc, '08b-cc-lab-coa');
+      await shot(cc, '08-cc-lab-coa');
     });
 
     await step('9. CC QA: quantity + quality approved → e-Certificate', cc, async () => {
       await as(cc, 'cc', 'u-qa-01', `#/cc/qa/${JID}`);
       const approve = cc.locator('button.btn-teal', { hasText: 'Approve & issue e-Certificate' });
       await approve.waitFor({ timeout: 30000 });
+      const pkg = cc.locator('.card').filter({ hasText: 'Customer document package' }).first();
+      await pkg.getByText('Certificate of Analysis').waitFor();
+      if (!/Received from SIMLAB/.test(await pkg.innerText())) throw new Error('COA not shown as received in the document package');
       await shot(cc, '09-cc-qa');
       await approve.click();
       await cc.getByRole('button', { name: /Approve & issue e-Certificate/ }).last().click();

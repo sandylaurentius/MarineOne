@@ -1,4 +1,4 @@
-/** Simulated pricing engine: configurable tariffs, volume tiers, minimum charge, key-account rate. */
+/** Simulated pricing engine: configurable tariffs (optional volume tiers and minimum charge), key-account rate. */
 import type { Customer, PricingLine, PricingQuote, Service, ServiceCode, Tariff } from '@/data/types';
 
 export const DEFAULT_TAX_RATE = 0.11; // demo setting

@@ -12,7 +12,7 @@ import { loadServerDb, persistBatch, replaceServerDb, recordKey, type PersistBat
 import { setClockOffset } from '@/lib/clock';
 import { withLang } from '@/i18n/lang';
 
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 interface StoreState {
   db: ServerDB | null;

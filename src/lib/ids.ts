@@ -21,7 +21,10 @@ export const fmtVaNumber = (customerId: string, invoiceSeq: number) => {
   return `8808 ${c} ${pad(Math.floor(invoiceSeq / 10000), 4)} ${pad(invoiceSeq % 10000, 4)}`;
 };
 export const fmtEFaktur = (year: number, seq: number) => `010.000-${String(year).slice(2)}.${pad(40_000_000 + seq * 13, 8)}`;
-export const fmtErpRef = (year: number, seq: number) => `PRN-AR-${year}-${pad(seq, 6)}`;
+export const fmtErpRef = (year: number, seq: number) => `ERP-AR-${year}-${pad(seq, 6)}`;
+/** ERP sales order and SIMLAB analysis request numbers (simulated – the real systems assign their own). */
+export const fmtErpOrderNo = (jobId: string) => `ERP-SO-${jobYear(jobId)}-${pad(40_000 + jobSeq(jobId), 6)}`;
+export const fmtSimlabRequestNo = (branchCode: string, jobId: string) => `SL-REQ/${branchCode}/${jobYear(jobId)}/${pad(jobSeq(jobId), 6)}`;
 export const fmtLsNo = (type: 'LS' | 'LHV' | 'ROI', branchCode: string, year: number, seq: number) => `${type}/${branchCode}/${year}/${pad(seq, 4)}`;
 
 let counter = 0;

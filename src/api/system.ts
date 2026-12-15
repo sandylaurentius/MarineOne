@@ -6,8 +6,9 @@
 import type { IntegrationSystem, Notification, Tariff, User, Vessel } from '@/data/types';
 import { commit, getDB, type Tx } from '@/store/db';
 import { HOUR, MIN, nowIso, nowMs } from '@/lib/clock';
-import { fmtErpRef, uid } from '@/lib/ids';
-import { assert, integrate, logAct, notifyTx, SYSTEM_ACTOR, type Actor, requirePerm } from './core';
+import { fmtErpOrderNo, fmtErpRef, fmtSimlabRequestNo, uid } from '@/lib/ids';
+import { assert, integrate, logAct, notifyTx, PENDING_ERP_SYNC, PENDING_SIMLAB_SYNC, SYSTEM_ACTOR, type Actor, requirePerm } from './core';
+import { labBranchId } from './lab';
 import { markOverdueTx } from './billing';
 import { escalateComplaintsTx } from './complaints';
 import { DISPATCH_SLA_MIN } from './jobs';
@@ -63,10 +64,29 @@ function retryQueuedTx(tx: Tx, system: IntegrationSystem) {
     tx.patch('integrations', m.id, { status: 'retried', latencyMs: 300 + Math.round(Math.random() * 900) });
     n++;
   }
-  if (system === 'ERP Pranata') {
-    for (const inv of tx.all('invoices').filter((i) => i.erpRef === 'PENDING-ERP-SYNC')) {
+  if (system === 'ERP') {
+    for (const inv of tx.all('invoices').filter((i) => i.erpRef === PENDING_ERP_SYNC)) {
       tx.patch('invoices', inv.id, { erpRef: fmtErpRef(2027, 5000 + Number(inv.invoiceNo.slice(-5))) });
-      logAct(tx, SYSTEM_ACTOR, 'Queued invoice synchronised to ERP Pranata (simulated)', 'invoice', inv.id, inv.jobId, inv.invoiceNo);
+      logAct(tx, SYSTEM_ACTOR, 'Queued invoice synchronised to ERP (simulated)', 'invoice', inv.id, inv.jobId, inv.invoiceNo);
+    }
+    for (const job of tx.all('jobs').filter((j) => j.erpOrderNo === PENDING_ERP_SYNC)) {
+      const erpOrderNo = fmtErpOrderNo(job.id);
+      tx.patch('jobs', job.id, { erpOrderNo });
+      logAct(tx, SYSTEM_ACTOR, 'Queued sales order created in ERP (simulated)', 'job', job.id, job.id, erpOrderNo);
+      // SIMLAB was opened without the ERP order number: send it now so both systems reference one order.
+      if (job.simlabRequestNo && job.simlabRequestNo !== PENDING_SIMLAB_SYNC)
+        integrate(tx, 'SIMLAB', 'outbound', 'PATCH /analysis-requests/{id}', 'analysis-request.updated', job.id, { jobId: job.id, simlabRequestNo: job.simlabRequestNo, erpOrderNo });
+    }
+  }
+  if (system === 'SIMLAB') {
+    for (const job of tx.all('jobs').filter((j) => j.simlabRequestNo === PENDING_SIMLAB_SYNC)) {
+      const simlabRequestNo = fmtSimlabRequestNo(tx.must('branches', labBranchId(job.branchId)).code, job.id);
+      tx.patch('jobs', job.id, { simlabRequestNo });
+      logAct(tx, SYSTEM_ACTOR, 'Queued analysis request created in SIMLAB (simulated)', 'job', job.id, job.id, simlabRequestNo);
+    }
+    for (const s of tx.all('labSamples').filter((x) => x.apiStatus === 'queued')) {
+      tx.patch('labSamples', s.id, { apiStatus: 'sent', simlabRequestNo: tx.get('jobs', s.jobId)?.simlabRequestNo ?? s.simlabRequestNo });
+      logAct(tx, SYSTEM_ACTOR, 'Queued sample registration delivered to SIMLAB (simulated)', 'labSample', s.id, s.jobId, s.sampleNo);
     }
   }
   if (n) integrate(tx, system, 'outbound', 'RETRY /queue', 'queue.flushed', undefined, { delivered: n });

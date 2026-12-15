@@ -5,6 +5,7 @@ import { AlertTriangle, Banknote, CheckCircle2, Clock, Receipt, Wallet } from 'l
 import { useDb } from '@/ui/hooks';
 import { Badge, Card, EmptyState, PageHeader, SearchInput, Stat, StatusBadge, Tabs, SimTag, Money } from '@/ui/kit';
 import { computeKpis } from '@/api/kpi';
+import { PENDING_ERP_SYNC } from '@/api/core';
 import { fmtDate, fmtDateTime, fmtIDR, fmtIDRCompact, fmtPct, fmtRelative } from '@/lib/format';
 import { nowMs, startOfDayWib, wibParts, wibToMs } from '@/lib/clock';
 import { svcNames } from '@/ui/jobBits';
@@ -30,11 +31,11 @@ export default function Billing() {
   const ready = Object.values(db.jobs).filter((j) => j.status === 'certified');
   const rows = invoices.filter((i) => (!status || i.status === status) && (!q || [i.invoiceNo, i.jobId, db.customers[i.customerId]?.name].some((x) => x?.toLowerCase().includes(q.toLowerCase()))));
   const payments = Object.values(db.payments).sort((a, b) => b.paidAt.localeCompare(a.paidAt));
-  const erpPending = invoices.filter((i) => i.erpRef === 'PENDING-ERP-SYNC').length;
+  const erpPending = invoices.filter((i) => i.erpRef === PENDING_ERP_SYNC).length;
 
   return (
     <div>
-      <PageHeader eyebrow="A9 · Billing" title="Billing · ERP Pranata" subtitle="Invoices are generated automatically when an approved job is closed. Target: invoice issued ≤ 1 day after job closure." actions={<SimTag>ERP Pranata, e-Faktur & VA simulated</SimTag>} />
+      <PageHeader eyebrow="A9 · Billing" title="Billing · ERP" subtitle="Invoices are generated automatically when an approved job is closed. Target: invoice issued ≤ 1 day after job closure." actions={<SimTag>ERP, e-Faktur & VA simulated</SimTag>} />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Stat label="Invoiced this month (excl. VAT)" value={fmtIDRCompact(kpi.revenue)} sub={`${kpi.invoicesIssued} invoices`} icon={<Receipt />} tone="navy" />
         <Stat label="Collected this month" value={fmtIDRCompact(kpi.collected)} icon={<Banknote />} tone="teal" />
@@ -44,7 +45,7 @@ export default function Billing() {
       </div>
       {erpPending > 0 && (
         <div className="mb-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          {erpPending} invoice(s) created locally while ERP Pranata was unavailable (simulated outage) – they sync automatically when the connection is restored (Integration Monitor).
+          {erpPending} invoice(s) created locally while ERP was unavailable (simulated outage) – they sync automatically when the connection is restored (Integration Monitor).
         </div>
       )}
       <Tabs
@@ -99,7 +100,7 @@ export default function Billing() {
                     <td>
                       <Badge tone={INVOICE_TONE[i.status]}>{INVOICE_LABEL[i.status]}</Badge>
                     </td>
-                    <td className={clsx('whitespace-nowrap font-mono text-2xs', i.erpRef === 'PENDING-ERP-SYNC' ? 'text-amber-700' : 'text-ink-muted')}>{i.erpRef}</td>
+                    <td className={clsx('whitespace-nowrap font-mono text-2xs', i.erpRef === PENDING_ERP_SYNC ? 'text-amber-700' : 'text-ink-muted')}>{i.erpRef}</td>
                   </tr>
                 ))}
               </tbody>

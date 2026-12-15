@@ -1,17 +1,17 @@
-/** ERP Pranata (SIMULATED): automatic invoicing on job close, payments, reminders. */
+/** ERP (SIMULATED): automatic invoicing on job close, payments, reminders. */
 import type { Invoice, Job, Payment } from '@/data/types';
 import { commit, type Tx } from '@/store/db';
 import { DAY, nowIso, nowMs, wibParts } from '@/lib/clock';
 import { fmtEFaktur, fmtErpRef, fmtInvoiceNo, fmtVaNumber, uid } from '@/lib/ids';
 import { fmtIDR } from '@/lib/format';
-import { ApiError, assert, integrate, logAct, notifyTx, type Actor, INTEGRATION_ACTOR, requirePerm } from './core';
+import { ApiError, assert, integrate, logAct, notifyTx, type Actor, INTEGRATION_ACTOR, PENDING_ERP_SYNC, requirePerm } from './core';
 
 export function generateInvoiceTx(tx: Tx, job: Job): Invoice {
   const customer = tx.must('customers', job.customerId);
   const n = tx.nextSeq('invoice');
   const now = nowMs();
   const p = wibParts(now);
-  const erpOk = !tx.meta.integrationOutage.includes('ERP Pranata');
+  const erpOk = !tx.meta.integrationOutage.includes('ERP');
   const inv: Invoice = {
     id: `INV-${job.id}`,
     invoiceNo: fmtInvoiceNo(p.year, p.month + 1, n),
@@ -27,13 +27,13 @@ export function generateInvoiceTx(tx: Tx, job: Job): Invoice {
     status: 'issued',
     paidAmount: 0,
     vaNumber: fmtVaNumber(customer.id, n),
-    erpRef: erpOk ? fmtErpRef(p.year, n) : 'PENDING-ERP-SYNC',
+    erpRef: erpOk ? fmtErpRef(p.year, n) : PENDING_ERP_SYNC,
     eFakturNo: fmtEFaktur(p.year, n),
     remindersSent: 0,
   };
   tx.put('invoices', inv);
-  integrate(tx, 'ERP Pranata', 'outbound', 'POST /ar/invoices', 'invoice.created', job.id, { invoiceNo: inv.invoiceNo, total: inv.total, va: inv.vaNumber, customer: customer.name });
-  logAct(tx, INTEGRATION_ACTOR, erpOk ? 'Invoice generated automatically (ERP Pranata – simulated)' : 'Invoice created locally – ERP Pranata sync queued (simulated outage)', 'invoice', inv.id, job.id, `${inv.invoiceNo} · ${fmtIDR(inv.total)}`);
+  integrate(tx, 'ERP', 'outbound', 'POST /ar/invoices', 'invoice.created', job.id, { invoiceNo: inv.invoiceNo, total: inv.total, va: inv.vaNumber, customer: customer.name });
+  logAct(tx, INTEGRATION_ACTOR, erpOk ? 'Invoice generated automatically (ERP – simulated)' : 'Invoice created locally – ERP sync queued (simulated outage)', 'invoice', inv.id, job.id, `${inv.invoiceNo} · ${fmtIDR(inv.total)}`);
   notifyTx(tx, { title: `Invoice issued – ${job.id}`, body: `${inv.invoiceNo} · ${fmtIDR(inv.total)} · due ${new Date(inv.dueAt).toISOString().slice(0, 10)}. Pay via virtual account (demo).`, level: 'info', customerId: job.customerId, jobId: job.id, link: `/sim/documents` });
   notifyTx(tx, { title: `Invoice ${inv.invoiceNo} generated`, body: `${job.id} · ${customer.name} · ${fmtIDR(inv.total)}`, level: 'success', roles: ['finance'], jobId: job.id, link: `/cc/billing/${inv.id}` });
   return inv;
@@ -54,7 +54,7 @@ export function recordPayment(actor: Actor, invoiceId: string, input: { amount: 
     const paidAmount = inv.paidAmount + pay.amount;
     const full = paidAmount >= inv.total - 1;
     tx.patch('invoices', invoiceId, { paidAmount, status: full ? 'paid' : 'partially_paid', paidAt: full ? paidAt : inv.paidAt });
-    integrate(tx, 'ERP Pranata', 'inbound', 'POST /webhooks/payments', 'payment.recorded', inv.jobId, { invoiceNo: inv.invoiceNo, amount: pay.amount, method: pay.method });
+    integrate(tx, 'ERP', 'inbound', 'POST /webhooks/payments', 'payment.recorded', inv.jobId, { invoiceNo: inv.invoiceNo, amount: pay.amount, method: pay.method });
     logAct(tx, actor, full ? 'Payment recorded – invoice settled' : 'Partial payment recorded', 'payment', pay.id, inv.jobId, `${inv.invoiceNo} · ${fmtIDR(pay.amount)} · ${pay.method}`);
     notifyTx(tx, { title: `Payment received – ${inv.invoiceNo}`, body: `${fmtIDR(pay.amount)} received${full ? '. Invoice fully paid.' : `. Outstanding ${fmtIDR(inv.total - paidAmount)}.`}`, level: 'success', customerId: inv.customerId, jobId: inv.jobId, link: '/sim/documents' });
     return pay;

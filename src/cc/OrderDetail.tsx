@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Ban, CheckCircle2, ClipboardCheck, FileCheck2, FlaskConical, Lock, Pencil, Receipt, Send, ShieldCheck, Ship, UserCheck, Users } from 'lucide-react';
-import type { Job } from '@/data/types';
+import type { ErpClassification, Job } from '@/data/types';
 import { useDb, useMediaQuery, useNow } from '@/ui/hooks';
 import { Badge, Card, KV, PageHeader, SlaChip, StatusBadge, Tabs, Money, SimTag, ServiceTags, Callout } from '@/ui/kit';
 import { HorizontalTimeline, VerticalTimeline } from '@/ui/Timeline';
@@ -9,6 +9,9 @@ import { ConfirmDialog } from '@/ui/Modal';
 import { act, ok } from '@/ui/toast';
 import { FieldDataPanel, ValidationList } from '@/ui/FieldData';
 import { DocList, jobDocuments } from '@/ui/DocList';
+import { ErpFields } from '@/ui/ErpFields';
+import { erpErrors, erpTexts, suggestErp } from '@/data/erpMaster';
+import { PENDING_ERP_SYNC, PENDING_SIMLAB_SYNC } from '@/api/core';
 import { customerTimeline } from '@/api/access';
 import { cancelOrder, closeJob, confirmOrder, dispatchSlaLeft, STATUS_LABEL } from '@/api/jobs';
 import { qaEvaluation } from '@/api/qa';
@@ -106,7 +109,7 @@ export default function OrderDetail({ tabDefault = 'overview' }: { tabDefault?: 
         </Card>
       )}
       {tab === 'integrations' && (
-        <Card title="Integration messages" subtitle="Simulated eProject, SIMLAB, e-Certificate, ERP Pranata and DEV sync – nothing leaves this browser" actions={<SimTag />} pad={false}>
+        <Card title="Integration messages" subtitle="Simulated eProject, SIMLAB, e-Certificate, ERP and DEV sync – nothing leaves this browser" actions={<SimTag />} pad={false}>
           <div className="scroll-thin overflow-x-auto">
             <table className="table min-w-[760px]">
               <thead>
@@ -153,6 +156,7 @@ function JobActions({ job, onTab }: { job: Job; onTab: (t: TabKey) => void }) {
   const canClose = useCan('close');
   const canQa = useCan('qa');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [erpDraft, setErpDraft] = useState<Partial<ErpClassification>>({});
   const [cancelOpen, setCancelOpen] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const sla = job.status === 'confirmed' ? dispatchSlaLeft(job, now) : undefined;
@@ -173,7 +177,13 @@ function JobActions({ job, onTab }: { job: Job; onTab: (t: TabKey) => void }) {
       )}
       {job.status === 'new' &&
         (canOrders ? (
-          <button className="btn btn-primary" onClick={() => setConfirmOpen(true)}>
+          <button
+            className="btn btn-primary"
+            onClick={() => {
+              setErpDraft(job.erp ?? suggestErp(job.serviceCodes, job.cargo.type));
+              setConfirmOpen(true);
+            }}
+          >
             <ClipboardCheck className="h-4 w-4" /> Confirm order
           </button>
         ) : (
@@ -219,16 +229,32 @@ function JobActions({ job, onTab }: { job: Job; onTab: (t: TabKey) => void }) {
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         title={`Confirm order ${job.id}?`}
+        size="lg"
         confirmLabel="Confirm & issue work order"
         body={
-          <div className="space-y-2">
-            <p>This issues the digital work order, registers the project in eProject (simulated) and starts the 2-hour dispatch SLA.</p>
+          <div className="space-y-3">
+            <p>
+              {job.labRequired
+                ? 'This issues the digital work order, opens the order in eProject and ERP and the analysis request in SIMLAB (all simulated), and starts the 2-hour dispatch SLA.'
+                : 'This issues the digital work order, opens the order in eProject and ERP (simulated) and starts the 2-hour dispatch SLA.'}
+            </p>
             <p className="rounded-md bg-canvas px-3 py-2 text-xs">
               Price: <b>{fmtIDR(job.pricing.total)}</b> incl. VAT · {job.pricing.lines.length} line(s)
             </p>
+            <div>
+              <p className="mb-2 text-xs font-semibold text-navy">{job.labRequired ? 'ERP classification (shared with SIMLAB)' : 'ERP classification'}</p>
+              <ErpFields value={erpDraft} onChange={setErpDraft} errors={erpErrors(erpDraft)} />
+              {!job.erp && <p className="mt-1.5 text-2xs text-ink-muted">Suggested from the services and cargo type – check before confirming.</p>}
+            </div>
           </div>
         }
-        onConfirm={() => ok(() => confirmOrder(actor, job.id), `Order ${job.id} confirmed – work order issued`, ['eProject project registered (simulated)', 'Dispatch SLA started: assign a surveyor within 2 hours'])}
+        onConfirm={() =>
+          ok(() => confirmOrder(actor, job.id, erpDraft), `Order ${job.id} confirmed – work order issued`, [
+            'eProject project and ERP sales order created (simulated)',
+            ...(job.labRequired ? ['SIMLAB analysis request opened with the same ERP codes (simulated)'] : []),
+            'Dispatch SLA started: assign a surveyor within 2 hours',
+          ])
+        }
       />
       <ConfirmDialog open={cancelOpen} onClose={() => setCancelOpen(false)} title={`Cancel ${job.id}?`} tone="danger" confirmLabel="Cancel order" prompt="Reason (shared with customer)" minLength={5} onConfirm={(reason) => ok(() => cancelOrder(actor, job.id, reason), `${job.id} cancelled`)} />
       <ConfirmDialog
@@ -239,7 +265,7 @@ function JobActions({ job, onTab }: { job: Job; onTab: (t: TabKey) => void }) {
         confirmLabel="Close job & generate invoice"
         body={
           <div className="space-y-2">
-            <p>Data is complete and the certificate is issued. Closing the job generates the invoice automatically in ERP Pranata (simulated) and releases it to the customer portal.</p>
+            <p>Data is complete and the certificate is issued. Closing the job generates the invoice automatically in ERP (simulated) and releases it to the customer portal.</p>
             <p className="rounded-md bg-canvas px-3 py-2 text-xs">
               Invoice amount: <b>{fmtIDR(job.pricing.total)}</b>
             </p>
@@ -252,6 +278,39 @@ function JobActions({ job, onTab }: { job: Job; onTab: (t: TabKey) => void }) {
         }}
       />
     </>
+  );
+}
+
+/** ERP classification and the order numbers it produced in ERP and SIMLAB (simulated). */
+function ErpCard({ job }: { job: Job }) {
+  const t = job.erp ? erpTexts(job.erp) : undefined;
+  return (
+    <Card title="ERP & SIMLAB" subtitle="One classification for the ERP sales order and the SIMLAB analysis request" actions={<SimTag />}>
+      {t ? (
+        <KV
+          items={[
+            ['Bidang Jasa', t.bidangJasa],
+            ['ERP Order Type', t.orderType],
+            ['Kelompok Komoditi ERP', t.kelompokKomoditi],
+            ['Objek Komoditi ERP', t.objekKomoditi],
+          ]}
+        />
+      ) : (
+        <Callout tone="warning" title="ERP classification not set yet">
+          Orders from the SIM portal get Bidang Jasa and the ERP commodity fields from operations when the order is confirmed.
+        </Callout>
+      )}
+      <KV
+        className="mt-3 border-t border-line pt-3"
+        items={[
+          ['ERP sales order', job.erpOrderNo === PENDING_ERP_SYNC ? <Badge tone="amber">Queued – ERP unreachable</Badge> : job.erpOrderNo ?? 'Created on confirmation'],
+          [
+            'SIMLAB analysis request',
+            !job.labRequired ? 'Not needed – no laboratory service' : job.simlabRequestNo === PENDING_SIMLAB_SYNC ? <Badge tone="amber">Queued – SIMLAB unreachable</Badge> : job.simlabRequestNo ?? 'Opened on confirmation',
+          ],
+        ]}
+      />
+    </Card>
   );
 }
 
@@ -278,7 +337,7 @@ function Overview({ job }: { job: Job }) {
               ['Customer reference', job.customerRef ?? '—'],
               ['Work order', job.workOrderNo ?? 'Issued on confirmation'],
               ['eProject reference', job.eProjectRef ? <span className="flex items-center gap-2">{job.eProjectRef} <SimTag>Sim</SimTag></span> : '—'],
-              ['Laboratory', job.labRequired ? 'Required – SIMLAB sample after field work' : 'Not required'],
+              ['Laboratory', job.labRequired ? 'Required – samples go to SIMLAB after field work' : 'Not required'],
             ]}
           />
           {job.instructions && (
@@ -288,6 +347,7 @@ function Overview({ job }: { job: Job }) {
             </div>
           )}
         </Card>
+        <ErpCard job={job} />
         {job.containers && job.containers.length > 0 && (
           <Card title={`Containers (${job.containers.length})`} pad={false}>
             <div className="overflow-x-auto">
@@ -314,7 +374,7 @@ function Overview({ job }: { job: Job }) {
             </div>
           </Card>
         )}
-        <Card title="Pricing" subtitle={`Quoted ${fmtDateTime(job.pricing.quotedAt)} · tariff engine (illustrative demo tariffs)`} pad={false}>
+        <Card title="Pricing" subtitle={`Quoted ${fmtDateTime(job.pricing.quotedAt)} · tariff engine (mid tariffs)`} pad={false}>
           <div className="overflow-x-auto">
             <table className="table">
               <thead>

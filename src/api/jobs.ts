@@ -1,11 +1,13 @@
 /** Order Hub, dispatch and job lifecycle (status transitions with guards). */
-import type { Assignment, Attachment, ContainerItem, Job, JobStatus, Report, ServerDB, ServiceCode, User } from '@/data/types';
+import type { Assignment, Attachment, ContainerItem, ErpClassification, Job, JobStatus, Report, ServerDB, ServiceCode, User } from '@/data/types';
 import { commit, getDB, type Tx } from '@/store/db';
 import { DAY, HOUR, MIN, nowIso, nowMs, wibParts } from '@/lib/clock';
-import { fmtEProjectRef, fmtJobId, fmtReportNo, fmtWorkOrderNo, parseContainerNo, uid } from '@/lib/ids';
+import { fmtEProjectRef, fmtErpOrderNo, fmtJobId, fmtReportNo, fmtWorkOrderNo, parseContainerNo, uid } from '@/lib/ids';
+import { completeErp, erpErrors } from '@/data/erpMaster';
 import { fmtDateTime, fmtIDR } from '@/lib/format';
 import { quote } from './pricing';
-import { ApiError, assert, integrate, logAct, notifyTx, type Actor, requirePerm } from './core';
+import { ApiError, assert, integrate, logAct, notifyTx, PENDING_ERP_SYNC, PENDING_SIMLAB_SYNC, type Actor, requirePerm } from './core';
+import { analysisRequestPayload, cancelSimlabRequestTx, ensureSimlabRequestTx } from './lab';
 import { generateInvoiceTx } from './billing';
 import { haversineM } from './validation';
 
@@ -44,9 +46,14 @@ export interface OrderInput {
   customerRef?: string;
   attachments?: Attachment[];
   priority?: Job['priority'];
+  /** ERP classification (Order Hub only; SIM portal orders get it from operations at confirmation). */
+  erp?: Partial<ErpClassification>;
 }
 
-export function validateOrder(db: ServerDB, input: OrderInput): string[] {
+const hasErpInput = (erp?: Partial<ErpClassification>) => !!erp && Object.values(erp).some(Boolean);
+
+/** requireErp: Order Hub orders carry the ERP classification from the start; others need it by confirmation. */
+export function validateOrder(db: ServerDB, input: OrderInput, opts: { requireErp?: boolean } = {}): string[] {
   const errs: string[] = [];
   if (!db.customers[input.customerId]) errs.push('Customer is required');
   if (!input.serviceCodes?.length) errs.push('Select at least one service');
@@ -65,6 +72,7 @@ export function validateOrder(db: ServerDB, input: OrderInput): string[] {
   }
   if (input.containers?.length && input.boxCount && input.containers.length > input.boxCount) errs.push('More container numbers than the number of boxes');
   if (input.scheduledStart && Number.isNaN(Date.parse(input.scheduledStart))) errs.push('Requested schedule is not a valid date');
+  if (opts.requireErp || hasErpInput(input.erp)) errs.push(...erpErrors(input.erp));
   return errs;
 }
 
@@ -80,7 +88,7 @@ export function createOrder(actor: Actor, input: OrderInput, source: Job['source
       const u = tx.must('users', actor.id);
       assert(u.customerId === input.customerId, 'Customers can only create orders for their own account');
     }
-    const errs = validateOrder(db, input);
+    const errs = validateOrder(db, input, { requireErp: source === 'order_hub' && actor.role !== 'customer' });
     if (errs.length) throw new ApiError('Please complete the order form', errs);
     const loc = tx.must('locations', input.locationId);
     const services = input.serviceCodes.map((c) => tx.must('services', c));
@@ -115,6 +123,7 @@ export function createOrder(actor: Actor, input: OrderInput, source: Job['source
       priority: input.priority ?? 'normal',
       anchorage: loc.type === 'anchorage',
       labRequired: services.some((s) => s.labRequired),
+      erp: actor.role === 'customer' ? undefined : completeErp(input.erp),
       reportIds: [],
       revisionCount: 0,
       qaComments: [],
@@ -140,13 +149,15 @@ export function updateOrder(actor: Actor, jobId: string, input: OrderInput) {
     const job = tx.must('jobs', jobId);
     assert(job.status === 'new' || job.status === 'confirmed', 'Orders can only be edited before a surveyor is assigned');
     const db = getDB();
-    const errs = validateOrder(db, input);
+    const errs = validateOrder(db, input, { requireErp: true });
     if (errs.length) throw new ApiError('Please complete the order form', errs);
     const loc = tx.must('locations', input.locationId);
     const services = input.serviceCodes.map((c) => tx.must('services', c));
     const { warnings: _w, ...pricing } = quoteFor(db, input);
     void _w;
     const boxCount = input.boxCount ? Math.max(input.boxCount, input.containers?.length ?? 0) : input.containers?.length || undefined;
+    const erp = completeErp(input.erp);
+    const labRequired = services.some((s) => s.labRequired);
     tx.patch('jobs', jobId, {
       customerId: input.customerId,
       branchId: loc.branchId,
@@ -164,29 +175,62 @@ export function updateOrder(actor: Actor, jobId: string, input: OrderInput) {
       attachments: input.attachments ?? job.attachments,
       priority: input.priority ?? job.priority,
       anchorage: loc.type === 'anchorage',
-      labRequired: services.some((s) => s.labRequired),
+      labRequired,
+      erp,
       pricing,
       updatedAt: nowIso(),
     });
+    // A confirmed order already exists in ERP (and SIMLAB): keep them in step with the edit.
+    if (job.status === 'confirmed') {
+      const erpChanged = JSON.stringify(erp) !== JSON.stringify(job.erp);
+      if (job.erpOrderNo && (erpChanged || pricing.total !== job.pricing.total || job.customerId !== input.customerId))
+        integrate(tx, 'ERP', 'outbound', 'PATCH /sales-orders/{id}', 'sales-order.updated', jobId, { jobId, erpOrderNo: job.erpOrderNo === PENDING_ERP_SYNC ? null : job.erpOrderNo, ...erp, subtotal: pricing.subtotal, total: pricing.total });
+      if (labRequired && !job.simlabRequestNo) ensureSimlabRequestTx(tx, jobId);
+      else if (!labRequired && job.simlabRequestNo) cancelSimlabRequestTx(tx, jobId, 'Laboratory service removed from the order');
+      else if (labRequired && erpChanged) integrate(tx, 'SIMLAB', 'outbound', 'PATCH /analysis-requests/{id}', 'analysis-request.updated', jobId, analysisRequestPayload(tx, tx.must('jobs', jobId)));
+    }
     logAct(tx, actor, 'Order updated', 'job', jobId, jobId, `Re-priced: ${fmtIDR(pricing.total)}`);
   });
 }
 
-export function confirmOrder(actor: Actor, jobId: string) {
+/**
+ * Confirmation issues the work order and opens the order in the other systems with one set of ERP codes:
+ * eProject project, ERP sales order and – for laboratory jobs – the SIMLAB analysis request, which carries
+ * the ERP order number so SIMLAB does not open a second order. All simulated.
+ */
+export function confirmOrder(actor: Actor, jobId: string, erpInput?: Partial<ErpClassification>) {
   requirePerm(actor, 'orders');
   return commit((tx) => {
     const job = tx.must('jobs', jobId);
     assert(job.status === 'new', `Only new orders can be confirmed (current: ${STATUS_LABEL[job.status]})`);
     assert(job.pricing.total > 0, 'Order has no valid price – check tariff, number of boxes or tonnage');
+    const erpErrs = erpErrors(erpInput ?? job.erp);
+    if (erpErrs.length) throw new ApiError('Complete the ERP classification before confirming', erpErrs);
+    const erp = completeErp(erpInput ?? job.erp)!;
     const branch = tx.must('branches', job.branchId);
+    const customer = tx.must('customers', job.customerId);
     const now = nowIso();
     const workOrderNo = fmtWorkOrderNo(branch.code, jobId);
     const eProjectRef = fmtEProjectRef(branch.code, jobId);
     const wo: Report = { id: `RPT-${jobId}-WO`, reportNo: fmtReportNo(jobId, 'WO'), jobId, type: 'work_order', title: 'Digital Work Order / E-Instruction', createdAt: now, createdBy: actor.id, approved: true, approvedAt: now, approvedBy: actor.id, visibleToCustomer: false };
     tx.put('reports', wo);
-    tx.patch('jobs', jobId, { status: 'confirmed', confirmedAt: now, workOrderNo, eProjectRef, reportIds: [...job.reportIds.filter((r) => r !== wo.id), wo.id], updatedAt: now });
     integrate(tx, 'eProject', 'outbound', 'POST /projects', 'project.created', jobId, { jobId, workOrderNo, eProjectRef, branch: branch.code, services: job.serviceCodes, value: job.pricing.subtotal });
-    logAct(tx, actor, 'Order confirmed – digital work order issued', 'job', jobId, jobId, `${workOrderNo} · eProject ${eProjectRef} (simulated sync) · ${fmtIDR(job.pricing.total)}`);
+    const erpSent = integrate(tx, 'ERP', 'outbound', 'POST /sales-orders', 'sales-order.created', jobId, {
+      idempotencyKey: jobId,
+      jobId,
+      workOrderNo,
+      customer: customer.name,
+      branch: branch.code,
+      ...erp,
+      lines: job.pricing.lines.map((l) => ({ description: l.description, qty: l.qty, unit: l.unit, unitPrice: l.unitPrice, amount: l.amount })),
+      subtotal: job.pricing.subtotal,
+      total: job.pricing.total,
+    });
+    const erpOrderNo = erpSent ? fmtErpOrderNo(jobId) : PENDING_ERP_SYNC;
+    tx.patch('jobs', jobId, { status: 'confirmed', confirmedAt: now, workOrderNo, eProjectRef, erp, erpOrderNo, reportIds: [...job.reportIds.filter((r) => r !== wo.id), wo.id], updatedAt: now });
+    const simlabRequestNo = ensureSimlabRequestTx(tx, jobId);
+    const refs = [`eProject ${eProjectRef}`, `ERP ${erpSent ? erpOrderNo : 'queued'}`, simlabRequestNo ? `SIMLAB ${simlabRequestNo === PENDING_SIMLAB_SYNC ? 'queued' : simlabRequestNo}` : ''].filter(Boolean).join(' · ');
+    logAct(tx, actor, 'Order confirmed – digital work order issued', 'job', jobId, jobId, `${workOrderNo} · ${refs} (simulated sync) · ${fmtIDR(job.pricing.total)}`);
     notifyTx(tx, { title: `Order confirmed – ${jobId}`, body: `Work order ${workOrderNo} issued. A surveyor will be assigned shortly.`, level: 'success', customerId: job.customerId, jobId, link: `/sim/jobs/${jobId}` });
     notifyTx(tx, { title: `Ready for dispatch – ${jobId}`, body: `Assign a surveyor within ${DISPATCH_SLA_MIN / 60} h (dispatch SLA).`, level: 'info', roles: ['ops'], jobId, link: `/cc/dispatch?job=${jobId}` });
   });
@@ -203,6 +247,8 @@ export function cancelOrder(actor: Actor, jobId: string, reason: string) {
     releaseAssignment(tx, job, 'reassigned');
     const now = nowIso();
     tx.patch('jobs', jobId, { status: 'cancelled', cancelledAt: now, cancelReason: reason.trim(), updatedAt: now });
+    if (job.erpOrderNo) integrate(tx, 'ERP', 'outbound', 'POST /sales-orders/{id}/cancel', 'sales-order.cancelled', jobId, { jobId, erpOrderNo: job.erpOrderNo === PENDING_ERP_SYNC ? null : job.erpOrderNo, reason: reason.trim() });
+    cancelSimlabRequestTx(tx, jobId, reason.trim());
     logAct(tx, actor, 'Order cancelled', 'job', jobId, jobId, reason.trim());
     notifyTx(tx, { title: `Order cancelled – ${jobId}`, body: reason.trim(), level: 'warning', customerId: job.customerId, jobId, link: `/sim/jobs/${jobId}` });
     if (job.surveyorId) notifyTx(tx, { title: `Work order cancelled – ${jobId}`, body: reason.trim(), level: 'warning', userIds: [job.surveyorId], jobId });

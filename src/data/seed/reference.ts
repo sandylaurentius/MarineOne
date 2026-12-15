@@ -25,8 +25,8 @@ export const ROLES: Role[] = [
   { id: 'ops', name: 'Operations Coordinator', app: 'cc', description: 'Order Hub, dispatch, survey operations, complaints', permissions: ['orders', 'dispatch', 'operations', 'vessels', 'map', 'complaints', 'equipment', 'close'] },
   { id: 'surveyor', name: 'Marine Surveyor', app: 'dev', description: 'DEV field application: work orders, inspections, evidence', permissions: ['field'] },
   { id: 'qaqc', name: 'QA/QC Reviewer', app: 'cc', description: 'Technical review, revision requests, approval & e-certificate', permissions: ['qa', 'operations', 'orders:view', 'close'] },
-  { id: 'lab', name: 'Laboratory Officer', app: 'cc', description: 'SIMLAB samples, results, verification and COA', permissions: ['lab', 'orders:view'] },
-  { id: 'finance', name: 'Finance Officer', app: 'cc', description: 'ERP Pranata invoices, payments, receivables', permissions: ['billing', 'orders:view'] },
+  { id: 'lab', name: 'Laboratory Officer', app: 'cc', description: 'Follows SIMLAB progress and the COA (analysis, verification and COA are done in SIMLAB)', permissions: ['lab', 'orders:view'] },
+  { id: 'finance', name: 'Finance Officer', app: 'cc', description: 'ERP invoices, payments, receivables', permissions: ['billing', 'orders:view'] },
   { id: 'customer', name: 'Customer', app: 'sim', description: 'SIM portal: request, track, documents, invoices, complaints', permissions: ['sim'] },
 ];
 
@@ -165,7 +165,7 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'LIQQ', name: 'Cargo Quantity & Quality Inspection (Liquid Bulk)', shortName: 'Liquid Q&Q', segment: 'Liquid Bulk', vesselType: 'Tanker',
-    pricingUnit: 'per_survey', labRequired: false, module: 'generic',
+    pricingUnit: 'per_mt', labRequired: false, module: 'generic',
     description: 'Ullage, sampling and laboratory analysis of liquid bulk cargo.', sopRef: 'SOP-MO-LIQ-01 (demo reference)',
     scope: ['Ullage & temperature', 'Sampling', 'Quantity calculation'], requiredEquipment: ['uti_meter', 'thermometer', 'tablet'],
     requiredEvidence: ev(['overview', 1], ['measurement', 1]), certificateTitle: 'Certificate of Quantity & Quality',
@@ -179,7 +179,7 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
   },
   {
     code: 'TALLY', name: 'Cargo Tally & Quantity (General & Bag Cargo)', shortName: 'Cargo tally', segment: 'Other', vesselType: 'General cargo',
-    pricingUnit: 'per_survey', labRequired: false, module: 'generic',
+    pricingUnit: 'per_mt', labRequired: false, module: 'generic',
     description: 'Tally of general and bagged cargo during loading/discharge.', sopRef: 'SOP-MO-TLY-01 (demo reference)',
     scope: ['Tally by hatch', 'Damaged / short-landed record'], requiredEquipment: ['tablet'],
     requiredEvidence: ev(['cargo', 1]), certificateTitle: 'Cargo Tally Report',
@@ -203,27 +203,31 @@ const SERVICES_RAW: Omit<Service, 'id'>[] = [
 export const SERVICES: Service[] = SERVICES_RAW.map((s) => ({ ...s, id: s.code }));
 
 
+/** Mid tariff per service from the tariff table supplied for the demo (December 2026). One price per unit: no volume tiers and no minimum charge. */
+export const MID_TARIFF_NOTE = 'Mid tariff from the supplied tariff table (Dec 2026).';
+
 export function buildTariffs(now: number): Tariff[] {
   const from = iso(now - 160 * DAY);
-  const t = (serviceCode: ServiceCode, name: string, unitLabel: string, tiers: Tariff['tiers'], minCharge?: number, notes?: string): Tariff => ({
-    id: `TRF-${serviceCode}`, serviceCode, name, unitLabel, tiers, minCharge, effectiveFrom: from, notes, active: true,
+  const t = (serviceCode: ServiceCode, unitLabel: string, price: number): Tariff => ({
+    id: `TRF-${serviceCode}`, serviceCode, name: SERVICES.find((s) => s.code === serviceCode)?.name ?? serviceCode, unitLabel, tiers: [{ min: 1, price }], effectiveFrom: from, notes: MID_TARIFF_NOTE, active: true,
   });
+  // Same order as the tariff table (rows 1–15).
   return [
-    t('CTR', 'Container condition survey – volume tiers', 'box', [{ min: 1, max: 50, price: 350_000 }, { min: 51, max: 200, price: 300_000 }, { min: 201, price: 260_000 }], 1_500_000, 'Tier price applies to all boxes in the order. Illustrative demo tariff.'),
-    t('STF', 'Stuffing / unstuffing supervision – volume tiers', 'box', [{ min: 1, max: 20, price: 650_000 }, { min: 21, max: 100, price: 575_000 }, { min: 101, price: 500_000 }], 1_950_000, 'Illustrative demo tariff.'),
-    t('COAL', 'Coal sampling & analysis – tonnage tiers', 'MT', [{ min: 0, max: 30_000, price: 2_100 }, { min: 30_001, max: 60_000, price: 1_950 }, { min: 60_001, price: 1_850 }], 25_000_000, 'Includes sampling, supervision, lab tests, LHV, LS & ROI. Illustrative demo tariff.'),
-    t('DRAFT', 'Draft survey (initial + final)', 'survey', [{ min: 1, price: 12_500_000 }], undefined, 'Illustrative demo tariff.'),
-    t('LPG', 'LPG custody transfer', 'transfer', [{ min: 1, price: 18_000_000 }], undefined, 'Illustrative demo tariff.'),
-    t('BUNKER', 'Bunker survey', 'survey', [{ min: 1, price: 9_500_000 }], undefined, 'Illustrative demo tariff.'),
-    t('PRELOAD', 'Pre-loading survey', 'survey', [{ min: 1, price: 15_000_000 }], undefined, 'Illustrative demo tariff.'),
-    t('LASH', 'Lashing & securing survey', 'survey', [{ min: 1, price: 8_500_000 }], undefined, 'Illustrative demo tariff.'),
-    t('HIRE', 'On/off-hire condition survey', 'survey', [{ min: 1, price: 17_500_000 }], undefined, 'Illustrative demo tariff.'),
-    t('TANK', 'Tank / wall-wash inspection', 'survey', [{ min: 1, price: 11_000_000 }], undefined, 'Illustrative demo tariff.'),
-    t('LIQQ', 'Liquid cargo Q&Q inspection', 'survey', [{ min: 1, price: 16_000_000 }], undefined, 'Illustrative demo tariff.'),
-    t('HOLD', 'Hold cleanliness & hatch test', 'survey', [{ min: 1, price: 7_500_000 }], undefined, 'Illustrative demo tariff.'),
-    t('TALLY', 'Cargo tally', 'survey', [{ min: 1, price: 6_000_000 }], undefined, 'Illustrative demo tariff.'),
-    t('PNI', 'P&I / pre-purchase survey', 'survey', [{ min: 1, price: 14_000_000 }], undefined, 'Illustrative demo tariff.'),
-    t('LNG', 'LNG custody transfer', 'transfer', [{ min: 1, price: 35_000_000 }], undefined, 'Illustrative demo tariff.'),
+    t('LIQQ', 'MT', 2_763),
+    t('TANK', 'survey', 22_107_600),
+    t('DRAFT', 'survey', 18_423_000),
+    t('COAL', 'MT', 2_027),
+    t('HOLD', 'survey', 9_211_500),
+    t('PRELOAD', 'survey', 22_107_600),
+    t('LASH', 'survey', 18_423_000),
+    t('TALLY', 'MT', 1_105),
+    t('LPG', 'transfer', 73_692_000),
+    t('LNG', 'transfer', 184_230_000),
+    t('CTR', 'box', 460_575),
+    t('STF', 'box', 1_842_300),
+    t('BUNKER', 'survey', 18_423_000),
+    t('HIRE', 'survey', 33_161_400),
+    t('PNI', 'survey', 64_480_500),
   ];
 }
 
@@ -300,9 +304,9 @@ export function buildUsers(now: number): User[] {
     { id: 'u-ops-05', name: 'Ahmad Fauzi', email: 'ahmad.f@marineone.demo', role: 'ops', title: 'Operations Coordinator – Bahodopi', phone: '+62 811-100-0105', branchId: 'BR-BHD' },
     { id: 'u-qa-01', name: 'Maria Lestari', email: 'maria.l@marineone.demo', role: 'qaqc', title: 'QA/QC Reviewer – Marine', phone: '+62 811-100-0201', branchId: 'BR-JKT', persona: 'Technical review & e-Certificate' },
     { id: 'u-qa-02', name: 'Bambang Sutrisno', email: 'bambang.s@marineone.demo', role: 'qaqc', title: 'QA/QC Reviewer – Kalimantan', phone: '+62 811-100-0202', branchId: 'BR-BJM' },
-    { id: 'u-lab-01', name: 'Dewi Puspitasari', email: 'dewi.p@marineone.demo', role: 'lab', title: 'Laboratory Officer – Coal (SIMLAB)', phone: '+62 811-100-0301', branchId: 'BR-SGT', persona: 'Samples, results & COA' },
+    { id: 'u-lab-01', name: 'Dewi Puspitasari', email: 'dewi.p@marineone.demo', role: 'lab', title: 'Laboratory Officer – Coal (SIMLAB)', phone: '+62 811-100-0301', branchId: 'BR-SGT', persona: 'SIMLAB progress & COA' },
     { id: 'u-lab-02', name: 'Joko Susilo', email: 'joko.s@marineone.demo', role: 'lab', title: 'Laboratory Analyst – Banjarmasin', phone: '+62 811-100-0302', branchId: 'BR-BJM' },
-    { id: 'u-fin-01', name: 'Rina Marlina', email: 'rina.m@marineone.demo', role: 'finance', title: 'Finance Officer – Billing & Collection', phone: '+62 811-100-0401', persona: 'Invoices & payments (ERP Pranata sim.)' },
+    { id: 'u-fin-01', name: 'Rina Marlina', email: 'rina.m@marineone.demo', role: 'finance', title: 'Finance Officer – Billing & Collection', phone: '+62 811-100-0401', persona: 'Invoices & payments (ERP sim.)' },
   ];
   for (const s of SURVEYORS) {
     const branch = BRANCHES.find((b) => b.id === s.branchId)!;

@@ -14,9 +14,9 @@ import { useCCActor } from './common';
 
 const SYSTEMS: { key: IntegrationSystem; role: string }[] = [
   { key: 'eProject', role: 'Project / order register – Job ID and work order synchronised on confirmation' },
-  { key: 'SIMLAB', role: 'Laboratory information system – samples, results and COA under the Job ID' },
+  { key: 'SIMLAB', role: 'Laboratory system – analysis request on confirmation, sample registration from DEV; progress, results and COA come back by webhook' },
   { key: 'e-Certificate', role: 'Certificate registry – certificate number and QR verification code' },
-  { key: 'ERP Pranata', role: 'Finance – invoice, virtual account, e-Faktur reference and payments' },
+  { key: 'ERP', role: 'Sales order on confirmation (with the ERP classification); invoice, virtual account, e-Faktur reference and payments' },
   { key: 'AIS Feed', role: 'Vessel positions and arrival events (simulated generator)' },
   { key: 'DEV Sync', role: 'Field app synchronisation – work orders down, inspections & evidence up' },
 ];
@@ -40,7 +40,7 @@ export default function Integrations() {
 
   return (
     <div>
-      <PageHeader eyebrow="Integration Monitor" title="Integration Monitor" subtitle="Every exchange with eProject, SIMLAB, e-Certificate, ERP Pranata, the AIS feed and the DEV app – keyed by the same Job ID." actions={<SimTag title="No connection to real SUCOFINDO systems exists. Messages are generated and stored in this browser.">All integrations simulated</SimTag>} />
+      <PageHeader eyebrow="Integration Monitor" title="Integration Monitor" subtitle="Every exchange with eProject, SIMLAB, e-Certificate, ERP, the AIS feed and the DEV app – keyed by the same Job ID." actions={<SimTag title="No connection to real SUCOFINDO systems exists. Messages are generated and stored in this browser.">All integrations simulated</SimTag>} />
       <Callout tone="sim" icon={<Plug />} className="mb-4" title="Simulated integration layer">
         Marine One is not connected to production SUCOFINDO systems in this prototype. Each call is recorded with a realistic endpoint and payload so the end-to-end flow can be demonstrated. Use “Simulate outage” to show queueing and automatic retry.
       </Callout>

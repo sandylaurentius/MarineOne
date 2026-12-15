@@ -1,18 +1,35 @@
-/** Laboratory (SIMLAB – SIMULATED): sample receipt, analysis, verification and COA. */
-import type { LabResult, LabSample, Report } from '@/data/types';
-import { commit } from '@/store/db';
+/**
+ * Laboratory through SIMLAB (SIMULATED). Marine One does not enter, verify or certify results: Order Hub opens
+ * one SIMLAB analysis request per Job ID (with the same ERP classification as the ERP sales order), DEV
+ * registers the sealed samples to it, and SIMLAB reports progress, results and the Certificate of Analysis
+ * back. QA/QC then consolidates the COA with the field documents.
+ */
+import type { Job, LabResult, LabSample, LabStatus, Report } from '@/data/types';
+import { commit, type Tx } from '@/store/db';
 import { nowIso, nowMs, wibParts } from '@/lib/clock';
-import { fmtCoaNo, uid } from '@/lib/ids';
-import { assert, integrate, logAct, notifyTx, type Actor, requirePerm } from './core';
+import { fmtCoaNo, fmtSimlabRequestNo } from '@/lib/ids';
+import { mulberry32 } from '@/data/seed/rng';
+import { assert, integrate, logAct, notifyTx, PENDING_ERP_SYNC, PENDING_SIMLAB_SYNC, SIMLAB_ACTOR, type Actor, requirePerm } from './core';
 
-export const LAB_STATUS_LABEL: Record<LabSample['status'], string> = {
-  in_transit: 'In transit',
-  received: 'Received',
+export const LAB_FLOW: LabStatus[] = ['in_transit', 'received', 'preparation', 'testing', 'verification', 'coa_issued'];
+
+export const LAB_STATUS_LABEL: Record<LabStatus, string> = {
+  in_transit: 'Registered · in transit',
+  received: 'Received by lab',
   preparation: 'Sample preparation',
-  testing: 'Testing',
-  results_entered: 'Results entered',
-  verified: 'Verified',
+  testing: 'Analysis',
+  verification: 'Verification',
   coa_issued: 'COA issued',
+};
+
+/** SIMLAB event behind each status (webhook to Marine One; the first one is Marine One's own registration call). */
+export const LAB_EVENT: Record<LabStatus, string> = {
+  in_transit: 'sample.registered',
+  received: 'sample.received',
+  preparation: 'sample.preparation',
+  testing: 'analysis.started',
+  verification: 'results.verification',
+  coa_issued: 'coa.issued',
 };
 
 export const COAL_PARAMS: { key: string; label: string; unit: string; basis: string }[] = [
@@ -50,87 +67,126 @@ export function specCheck(sample: LabSample, values: Record<string, number>) {
   return out;
 }
 
-export function labReceive(actor: Actor, sampleId: string) {
-  requirePerm(actor, 'lab');
-  return commit((tx) => {
-    const s = tx.must('labSamples', sampleId);
-    assert(s.status === 'in_transit', 'Sample already received');
-    tx.patch('labSamples', sampleId, { status: 'received', receivedAt: nowIso(), updatedAt: nowIso() });
-    integrate(tx, 'SIMLAB', 'inbound', 'POST /webhooks/samples', 'sample.received', s.jobId, { sampleNo: s.sampleNo });
-    logAct(tx, actor, 'Sample received at laboratory', 'labSample', sampleId, s.jobId, `${s.sampleNo} · seal ${s.sealNo} intact`);
-  });
+/** Laboratory that analyses a branch's samples (demo routing). */
+export const labBranchId = (branchId: string) => (branchId === 'BR-BJM' || branchId === 'BR-BHD' ? branchId : 'BR-SGT');
+export const isMineralBranch = (branchId: string) => branchId === 'BR-BHD';
+export const sampleSpec = (branchId: string): LabSample['spec'] =>
+  isMineralBranch(branchId) ? { Ni: { min: 1.6 }, Fe: { max: 35 }, MC: { max: 35 }, SiO2: { max: 42 } } : { TM: { max: 32 }, IM: { max: 18 }, Ash: { max: 8 }, VM: {}, FC: {}, TS: { max: 0.8 }, 'GCV (adb)': {}, 'GCV (gar)': { min: 4200 } };
+
+const realNo = (no?: string) => (no && no !== PENDING_ERP_SYNC && no !== PENDING_SIMLAB_SYNC ? no : null);
+
+/** Body of POST /analysis-requests: Job ID as idempotency key, the ERP order and the same ERP codes. */
+export function analysisRequestPayload(tx: Tx, job: Job) {
+  const lab = tx.get('branches', labBranchId(job.branchId));
+  return {
+    idempotencyKey: job.id,
+    jobId: job.id,
+    erpOrderNo: realNo(job.erpOrderNo),
+    ...job.erp,
+    customer: tx.get('customers', job.customerId)?.name,
+    vessel: tx.get('vessels', job.vesselId)?.name,
+    cargo: job.cargo.description,
+    quantity: job.cargo.quantity,
+    unit: job.cargo.unit,
+    laboratory: lab?.labName,
+    parameters: (isMineralBranch(job.branchId) ? MINERAL_PARAMS : COAL_PARAMS).map((p) => p.key),
+  };
 }
 
-export function labSetStatus(actor: Actor, sampleId: string, status: 'preparation' | 'testing') {
-  requirePerm(actor, 'lab');
-  return commit((tx) => {
-    const s = tx.must('labSamples', sampleId);
-    assert(['received', 'preparation', 'testing'].includes(s.status), 'Status cannot be changed at this stage');
-    tx.patch('labSamples', sampleId, { status, updatedAt: nowIso() });
-    logAct(tx, actor, `Sample status: ${LAB_STATUS_LABEL[status]}`, 'labSample', sampleId, s.jobId, s.sampleNo);
-  });
+/** Opens the SIMLAB analysis request for a laboratory job – once per Job ID. Returns the request number. */
+export function ensureSimlabRequestTx(tx: Tx, jobId: string): string | undefined {
+  const job = tx.must('jobs', jobId);
+  if (!job.labRequired) return undefined;
+  if (job.simlabRequestNo) return job.simlabRequestNo;
+  const lab = tx.must('branches', labBranchId(job.branchId));
+  const sent = integrate(tx, 'SIMLAB', 'outbound', 'POST /analysis-requests', 'analysis-request.created', job.id, analysisRequestPayload(tx, job));
+  const no = sent ? fmtSimlabRequestNo(lab.code, job.id) : PENDING_SIMLAB_SYNC;
+  tx.patch('jobs', job.id, { simlabRequestNo: no });
+  return no;
 }
 
-export function labEnterResults(actor: Actor, sampleId: string, values: Record<string, number>) {
+/** Cancels the SIMLAB request when the job is cancelled or no longer needs the laboratory. */
+export function cancelSimlabRequestTx(tx: Tx, jobId: string, reason: string) {
+  const job = tx.must('jobs', jobId);
+  if (!job.simlabRequestNo) return;
+  integrate(tx, 'SIMLAB', 'outbound', 'POST /analysis-requests/{id}/cancel', 'analysis-request.cancelled', job.id, { jobId: job.id, simlabRequestNo: realNo(job.simlabRequestNo), reason });
+  tx.patch('jobs', job.id, { simlabRequestNo: undefined });
+}
+
+/** Results SIMLAB returns with the COA. Simulated: fixed per sample so a demo replays identically. */
+export function simulatedResults(sample: Pick<LabSample, 'id' | 'type'>): Record<string, number> {
+  let h = 2166136261;
+  for (const ch of sample.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const r = mulberry32(h);
+  const f = (min: number, max: number, dp = 2) => Number((min + (max - min) * r()).toFixed(dp));
+  if (sample.type === 'mineral') return { Ni: f(1.62, 1.95), Fe: f(14, 24), MC: f(28, 34), SiO2: f(32, 40), MgO: f(18, 26) };
+  const TM = f(26, 31.5);
+  const IM = f(12, 16.5);
+  const Ash = f(3.2, 7.4);
+  const VM = f(39, 43);
+  const TS = f(0.12, 0.62);
+  const gadb = Math.round(5500 + 550 * r());
+  return { TM, IM, Ash, VM, FC: Number((100 - IM - Ash - VM).toFixed(2)), TS, 'GCV (adb)': gadb, 'GCV (gar)': Math.round(adbToAr(gadb, TM, IM)) };
+}
+
+/** Analyst and verifier as SIMLAB reports them (demo: the officers of the analysing laboratory). */
+export function simlabSignatories(tx: Tx, branchId: string) {
+  const lab = labBranchId(branchId);
+  const officers = tx.all('users').filter((u) => u.role === 'lab');
+  const analyst = officers.find((u) => u.branchId === lab) ?? officers[0];
+  const verifier = officers.find((u) => u.id !== analyst?.id);
+  return { analyst: analyst?.name ?? 'SIMLAB analyst', verifiedBy: verifier?.name ?? 'SIMLAB verifier' };
+}
+
+/** COA received from SIMLAB: store the results, file the COA and hand the job to QA/QC. */
+function receiveCoaTx(tx: Tx, s: LabSample, at: string) {
+  const job = tx.must('jobs', s.jobId);
+  const branchCode = s.sampleNo.split('/')[1] ?? 'LAB';
+  const coaNo = fmtCoaNo(branchCode, wibParts(nowMs()).year, 400 + tx.nextSeq('report'));
+  const values = simulatedResults(s);
+  const res: LabResult = { id: `RES-${job.id}`, sampleId: s.id, jobId: job.id, values, receivedAt: at, ...simlabSignatories(tx, job.branchId) };
+  tx.put('labResults', res);
+  tx.patch('labSamples', s.id, { status: 'coa_issued', coaNo, coaIssuedAt: at, events: [...s.events, { status: 'coa_issued', at }], updatedAt: at });
+  const rep: Report = { id: `RPT-${job.id}-COA`, reportNo: coaNo, jobId: job.id, type: 'coa', title: 'Certificate of Analysis (issued by SIMLAB)', createdAt: at, createdBy: SIMLAB_ACTOR.id, approved: false, visibleToCustomer: false };
+  tx.put('reports', rep);
+  const patch: Partial<Job> = { labCompletedAt: at, reportIds: [...job.reportIds.filter((r) => r !== rep.id), rep.id], updatedAt: at };
+  if (job.status === 'lab_testing') patch.status = 'qa_review';
+  tx.patch('jobs', job.id, patch);
+  const lhv = tx.get('exportDocs', `LHV-${job.id}`);
+  if (lhv) tx.patch('exportDocs', lhv.id, { status: 'issued', issuedAt: at });
+  const ls = tx.get('exportDocs', `LS-${job.id}`);
+  if (ls && ls.status === 'pending') tx.patch('exportDocs', ls.id, { status: 'draft' });
+  integrate(tx, 'SIMLAB', 'inbound', 'POST /webhooks/simlab', 'coa.issued', job.id, { simlabRequestNo: realNo(s.simlabRequestNo), sampleNo: s.sampleNo, coaNo, results: values, coaPdf: `GET /coa/${coaNo}/pdf` });
+  logAct(tx, SIMLAB_ACTOR, 'Certificate of Analysis received from SIMLAB', 'labSample', s.id, job.id, coaNo, at);
+  if (job.status === 'lab_testing') notifyTx(tx, { title: `COA received – ${job.id} ready for QA/QC`, body: `${coaNo} issued by SIMLAB. Consolidate it with the field documents in QA/QC review.`, level: 'success', roles: ['qaqc'], jobId: job.id, link: `/cc/qa/${job.id}` });
+  notifyTx(tx, { title: `Laboratory testing completed – ${job.id}`, body: 'Results are under QA/QC review.', level: 'info', customerId: job.customerId, jobId: job.id, link: `/sim/jobs/${job.id}` });
+}
+
+/** The next update SIMLAB would send for a sample, or undefined when the COA is in. */
+export function nextLabStatus(s: Pick<LabSample, 'status'>): LabStatus | undefined {
+  const i = LAB_FLOW.indexOf(s.status);
+  return i >= 0 && i < LAB_FLOW.length - 1 ? LAB_FLOW[i + 1] : undefined;
+}
+
+/**
+ * SIMLAB SIMULATOR – demo control only. Plays the next update SIMLAB sends by webhook (in production the
+ * laboratory works in SIMLAB and these arrive on their own). Nothing is entered or verified in Marine One.
+ */
+export function simlabAdvance(actor: Actor, sampleId: string) {
   requirePerm(actor, 'lab');
   return commit((tx) => {
     const s = tx.must('labSamples', sampleId);
-    assert(['received', 'preparation', 'testing', 'results_entered'].includes(s.status), 'Results can no longer be edited');
-    const params = s.type === 'mineral' ? MINERAL_PARAMS : COAL_PARAMS;
-    const required = params.filter((p) => p.key !== 'GCV (gar)' && p.key !== 'FC');
-    const missing = required.filter((p) => !Number.isFinite(values[p.key]));
-    assert(missing.length === 0, 'Enter all required parameters', missing.map((m) => m.label + ` (${m.key})`));
-    const v = { ...values };
-    if (s.type === 'coal') {
-      v.FC = Math.round((100 - v.IM - v.Ash - v.VM) * 100) / 100;
-      v['GCV (gar)'] = Math.round(adbToAr(v['GCV (adb)'], v.TM, v.IM));
-      assert(v.FC > 0, 'Moisture + ash + volatile matter exceed 100% – check entries');
+    assert(!tx.meta.integrationOutage.includes('SIMLAB'), 'SIMLAB is unreachable (simulated outage)', ['Updates arrive once SIMLAB is restored in Integrations.']);
+    assert(s.apiStatus === 'sent', 'SIMLAB has not received this sample yet – the registration is still queued');
+    const next = nextLabStatus(s);
+    assert(next, 'SIMLAB has already issued the COA for this sample');
+    const at = nowIso();
+    if (next === 'coa_issued') {
+      receiveCoaTx(tx, s, at);
+      return;
     }
-    const existing = tx.all('labResults').find((r) => r.sampleId === sampleId);
-    const res: LabResult = { id: existing?.id ?? uid('RES'), sampleId, jobId: s.jobId, values: v, enteredBy: actor.id, enteredAt: nowIso() };
-    tx.put('labResults', res);
-    tx.patch('labSamples', sampleId, { status: 'results_entered', updatedAt: nowIso() });
-    logAct(tx, actor, 'Laboratory results entered', 'labResult', res.id, s.jobId, Object.entries(v).slice(0, 4).map(([k, x]) => `${k} ${x}`).join(' · '));
-  });
-}
-
-export function labVerify(actor: Actor, sampleId: string) {
-  requirePerm(actor, 'lab');
-  return commit((tx) => {
-    const s = tx.must('labSamples', sampleId);
-    assert(s.status === 'results_entered', 'Enter results before verification');
-    const res = tx.all('labResults').find((r) => r.sampleId === sampleId);
-    assert(res, 'No results to verify');
-    tx.patch('labResults', res.id, { verifiedBy: actor.id, verifiedAt: nowIso() });
-    tx.patch('labSamples', sampleId, { status: 'verified', updatedAt: nowIso() });
-    logAct(tx, actor, res.enteredBy === actor.id ? 'Results verified (same officer – demo mode)' : 'Results verified (four-eyes)', 'labResult', res.id, s.jobId, s.sampleNo);
-  });
-}
-
-export function labIssueCoa(actor: Actor, sampleId: string) {
-  requirePerm(actor, 'lab');
-  return commit((tx) => {
-    const s = tx.must('labSamples', sampleId);
-    assert(s.status === 'verified', 'Verify results before issuing the COA');
-    const job = tx.must('jobs', s.jobId);
-    const branchCode = s.sampleNo.split('/')[1] ?? 'LAB';
-    const year = wibParts(nowMs()).year;
-    const n = tx.nextSeq('report');
-    const coaNo = fmtCoaNo(branchCode, year, 400 + n);
-    const now = nowIso();
-    tx.patch('labSamples', sampleId, { status: 'coa_issued', coaNo, coaIssuedAt: now, updatedAt: now });
-    const rep: Report = { id: `RPT-${job.id}-COA`, reportNo: coaNo, jobId: job.id, type: 'coa', title: 'Certificate of Analysis (SIMLAB)', createdAt: now, createdBy: actor.id, approved: false, visibleToCustomer: false };
-    tx.put('reports', rep);
-    const patch: Partial<typeof job> = { labCompletedAt: now, reportIds: [...job.reportIds.filter((r) => r !== rep.id), rep.id], updatedAt: now };
-    if (job.status === 'lab_testing') patch.status = 'qa_review';
-    tx.patch('jobs', job.id, patch);
-    const lhv = tx.get('exportDocs', `LHV-${job.id}`);
-    if (lhv) tx.patch('exportDocs', lhv.id, { status: 'issued', issuedAt: now });
-    const ls = tx.get('exportDocs', `LS-${job.id}`);
-    if (ls && ls.status === 'pending') tx.patch('exportDocs', ls.id, { status: 'draft' });
-    integrate(tx, 'SIMLAB', 'inbound', 'POST /webhooks/results', 'coa.issued', job.id, { sampleNo: s.sampleNo, coaNo });
-    logAct(tx, actor, 'Certificate of Analysis issued', 'labSample', sampleId, job.id, coaNo);
-    if (job.status === 'lab_testing') notifyTx(tx, { title: `COA issued – ${job.id} ready for QA/QC`, body: `${coaNo}. Quantity (draft survey) and quality (SIMLAB) now share one Job ID.`, level: 'success', roles: ['qaqc'], jobId: job.id, link: `/cc/qa/${job.id}` });
-    notifyTx(tx, { title: `Laboratory testing completed – ${job.id}`, body: 'Results are under QA/QC review.', level: 'info', customerId: job.customerId, jobId: job.id, link: `/sim/jobs/${job.id}` });
+    tx.patch('labSamples', s.id, { status: next, receivedAt: next === 'received' ? at : s.receivedAt, events: [...s.events, { status: next, at }], updatedAt: at });
+    integrate(tx, 'SIMLAB', 'inbound', 'POST /webhooks/simlab', LAB_EVENT[next], s.jobId, { simlabRequestNo: realNo(s.simlabRequestNo), sampleNo: s.sampleNo, simlabRef: s.simlabRef, status: next });
+    logAct(tx, SIMLAB_ACTOR, `SIMLAB progress: ${LAB_STATUS_LABEL[next]}`, 'labSample', s.id, s.jobId, `${s.sampleNo} · demo simulator used by ${actor.name}`, at);
   });
 }

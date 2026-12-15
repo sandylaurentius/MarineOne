@@ -15,7 +15,7 @@ import { nowIso } from '@/lib/clock';
 import { summarizeSurvey, type StageResult } from '@/lib/draftSurvey';
 import { checklistItemsFor } from '@/data/checklist';
 import { FORM_SCHEMAS } from '@/data/forms';
-import { COAL_PARAMS, MINERAL_PARAMS } from '@/api/lab';
+import { COAL_PARAMS, LAB_STATUS_LABEL, MINERAL_PARAMS } from '@/api/lab';
 import { EVIDENCE_LABEL } from '@/api/validation';
 
 export type DocKind = 'work_order' | 'inspection' | 'eir' | 'draft_survey' | 'coa' | 'certificate' | 'invoice' | 'ls' | 'lhv' | 'roi';
@@ -497,7 +497,7 @@ async function draftReport(db: ServerDB, job: Job) {
       ['Sample no.', lab.sampleNo],
       ['COA no.', lab.coaNo ?? 'Pending'],
       ['Laboratory', lab.lab],
-      ['Status', lab.status.replace('_', ' ')],
+      ['Status (SIMLAB)', LAB_STATUS_LABEL[lab.status]],
     ]);
     if (res) table(ctx, ['Parameter', 'Result'], Object.entries(res.values).map(([k, val]) => [k, fmtNum(val, 2)]), { fontSize: 7.5 });
   }
@@ -520,7 +520,7 @@ async function draftReport(db: ServerDB, job: Job) {
 async function coa(db: ServerDB, job: Job) {
   const s = Object.values(db.labSamples).find((x) => x.jobId === job.id);
   const res = s ? Object.values(db.labResults).find((r) => r.sampleId === s.id) : undefined;
-  const ctx = await start(db, job, 'Certificate of Analysis', s?.coaNo ?? 'COA pending', `${s?.lab ?? ''} · SIMLAB ref. ${s?.simlabRef ?? '—'} (simulated)`);
+  const ctx = await start(db, job, 'Certificate of Analysis', s?.coaNo ?? 'COA pending', `Issued by SIMLAB (simulated) · ${s?.lab ?? ''} · request ${job.simlabRequestNo ?? '—'}`);
   jobFacts(ctx);
   if (s) {
     section(ctx, 'Sample');
@@ -547,13 +547,10 @@ async function coa(db: ServerDB, job: Job) {
         }),
         { fontSize: 7.8 },
       );
-      const officer = db.users[res.enteredBy];
-      const verifier = res.verifiedBy ? db.users[res.verifiedBy] : undefined;
-      signature(ctx, ['Analyst', officer?.name ?? '—', fmtDateTime(res.enteredAt)], ['Verified by', verifier?.name ?? 'Pending', res.verifiedAt ? fmtDateTime(res.verifiedAt) : '—']);
-      if (res.verifiedBy && res.verifiedBy === res.enteredBy) para(ctx, 'Note: results were entered and verified by the same officer, which the demo allows for convenience. Production would enforce four-eyes verification by a second officer.', 7.5, MUTED);
-    } else para(ctx, 'Results not yet entered.');
+      signature(ctx, ['Analyst (SIMLAB)', res.analyst, fmtDateTime(res.receivedAt)], ['Verified by (SIMLAB)', res.verifiedBy, s.coaIssuedAt ? fmtDateTime(s.coaIssuedAt) : '—']);
+    } else para(ctx, 'Results are not available yet – SIMLAB sends them with the COA.');
   }
-  para(ctx, 'Laboratory results are simulated for demonstration. Test method references are illustrative.', 7.5, MUTED);
+  para(ctx, 'Analysis, verification and the COA are done in SIMLAB; Marine One shows the data SIMLAB returns. In this demo the SIMLAB link and the results are simulated, and test method references are illustrative. In production the signed COA PDF is retrieved from SIMLAB.', 7.5, MUTED);
   await verificationBlock(ctx, `COA-${job.id}`);
   finish(ctx);
   return { doc: ctx.doc, filename: `${job.id}_COA.pdf` };
@@ -635,13 +632,13 @@ async function invoiceDoc(db: ServerDB, job: Job, inv: Invoice) {
     ['Virtual account', `${inv.vaNumber}  (DEMO – DO NOT PAY)`],
     ['Bank', 'Demo bank (simulated VA)'],
     ['e-Faktur no.', `${inv.eFakturNo} (simulated)`],
-    ['ERP Pranata ref.', `${inv.erpRef} (simulated)`],
+    ['ERP ref.', `${inv.erpRef} (simulated)`],
     ['Status', inv.status.replace('_', ' ').toUpperCase()],
     ['Paid', inv.paidAmount ? fmtIDR(inv.paidAmount) : '—'],
   ]);
   para(ctx, 'This is a demonstration invoice generated automatically when the job was closed. The virtual account number is fictional – do not transfer any money.', 8, [185, 28, 28]);
   await verificationBlock(ctx, inv.invoiceNo, 'Invoice verification');
-  finish(ctx, 'DEMO invoice – fictional data. ERP Pranata, e-Faktur and virtual account are simulated. DO NOT PAY.');
+  finish(ctx, 'DEMO invoice – fictional data. ERP, e-Faktur and virtual account are simulated. DO NOT PAY.');
   return { doc: ctx.doc, filename: `${inv.invoiceNo.replace(/\//g, '-')}.pdf` };
 }
 

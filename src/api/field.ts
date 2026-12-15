@@ -10,8 +10,9 @@ import { fmtDateTime } from '@/lib/format';
 import { checklistItemsFor } from '@/data/checklist';
 import { bunkerQuantity, lpgQuantity } from '@/data/forms';
 import { summarizeSurvey } from '@/lib/draftSurvey';
-import { ApiError, assert, integrate, logAct, notifyTx, type Actor, requirePerm } from './core';
+import { ApiError, assert, integrate, logAct, notifyTx, PENDING_SIMLAB_SYNC, type Actor, requirePerm } from './core';
 import { evaluateJob } from './validation';
+import { ensureSimlabRequestTx, isMineralBranch, labBranchId, sampleSpec } from './lab';
 import { openRoiTx } from './roi';
 
 function surveyorActor(tx: Tx, surveyorId: string): Actor {
@@ -183,31 +184,49 @@ export function serverSubmitJob(surveyorId: string, jobId: string, draft: Inspec
       const samples = tx.all('labSamples').filter((s) => s.jobId === jobId);
       const done = samples.some((s) => s.status === 'coa_issued');
       if (!samples.length) {
+        // The analysis request normally exists since order confirmation; jobs confirmed earlier get it now.
+        const requestNo = ensureSimlabRequestTx(tx, jobId);
         const branch = tx.must('branches', job.branchId);
-        const labBranch = tx.must('branches', job.branchId === 'BR-BJM' || job.branchId === 'BR-BHD' ? job.branchId : 'BR-SGT');
+        const labBranch = tx.must('branches', labBranchId(job.branchId));
         const n = tx.nextSeq('sample');
         const year = wibParts(nowMs()).year;
         const coalForm = draft.forms.COAL ?? {};
+        const mineral = isMineralBranch(job.branchId);
         const sample: LabSample = {
           id: `SMP-${jobId}`,
           sampleNo: fmtSampleNo(labBranch.code, year, n),
           jobId,
-          type: job.branchId === 'BR-BHD' ? 'mineral' : 'coal',
-          description: job.branchId === 'BR-BHD' ? 'Nickel ore – gross sample' : 'Steam coal – gross sample (as received)',
-          lab: (job.branchId === 'BR-BHD' ? labBranch.labName : (coalForm.labDestination as string)) || labBranch.labName || 'Laboratory (demo)',
+          type: mineral ? 'mineral' : 'coal',
+          description: mineral ? 'Nickel ore – gross sample' : 'Steam coal – gross sample (as received)',
+          lab: (mineral ? labBranch.labName : (coalForm.labDestination as string)) || labBranch.labName || 'Laboratory (demo)',
           sealNo: (coalForm.sealNumbers as string) || `SCI-${branch.code} pending`,
           massKg: typeof coalForm.sampleMassKg === 'number' ? coalForm.sampleMassKg : undefined,
           collectedAt: at,
           collectedBy: surveyorId,
           status: 'in_transit',
-          spec: job.branchId === 'BR-BHD' ? { Ni: { min: 1.6 }, Fe: { max: 35 }, MC: { max: 35 }, SiO2: { max: 42 } } : { TM: { max: 32 }, IM: { max: 18 }, Ash: { max: 8 }, VM: {}, FC: {}, TS: { max: 0.8 }, 'GCV (adb)': {}, 'GCV (gar)': { min: 4200 } },
+          spec: sampleSpec(job.branchId),
           simlabRef: fmtSimlabRef(labBranch.code, year, n),
+          simlabRequestNo: requestNo,
+          apiStatus: 'sent',
+          events: [{ status: 'in_transit', at }],
           updatedAt: at,
         };
+        const sent = integrate(tx, 'SIMLAB', 'outbound', 'POST /analysis-requests/{id}/samples', 'sample.registered', jobId, {
+          idempotencyKey: sample.sampleNo,
+          jobId,
+          simlabRequestNo: requestNo === PENDING_SIMLAB_SYNC ? null : requestNo,
+          sampleNo: sample.sampleNo,
+          simlabRef: sample.simlabRef,
+          seal: sample.sealNo,
+          massKg: sample.massKg,
+          collectedAt: at,
+          collectedBy: actor.name,
+          laboratory: sample.lab,
+        });
+        sample.apiStatus = sent ? 'sent' : 'queued';
         tx.put('labSamples', sample);
-        integrate(tx, 'SIMLAB', 'outbound', 'POST /samples', 'sample.registered', jobId, { sampleNo: sample.sampleNo, simlabRef: sample.simlabRef, lab: sample.lab, seal: sample.sealNo });
-        logAct(tx, actor, 'Sample dispatched to laboratory (SIMLAB – simulated)', 'labSample', sample.id, jobId, `${sample.sampleNo} · seal ${sample.sealNo}`, at);
-        notifyTx(tx, { title: `Sample in transit – ${jobId}`, body: `${sample.sampleNo} to ${sample.lab}.`, level: 'info', roles: ['lab'], jobId, link: '/cc/lab' });
+        logAct(tx, actor, sent ? 'Sample registered in SIMLAB by API (simulated)' : 'Sample registration queued – SIMLAB unreachable (simulated outage)', 'labSample', sample.id, jobId, `${sample.sampleNo} · seal ${sample.sealNo}`, at);
+        notifyTx(tx, { title: `Sample in transit – ${jobId}`, body: `${sample.sampleNo} to ${sample.lab}. Progress and the COA come from SIMLAB.`, level: 'info', roles: ['lab'], jobId, link: `/cc/lab?job=${jobId}` });
       }
       if (!done) next = 'lab_testing';
       // Export documents: LS (electronic, INATRADE – simulated) and ROI (printed, wet-ink signatures – no TTE)

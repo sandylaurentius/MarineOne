@@ -72,6 +72,7 @@ export function ConfirmDialog({
   promptPlaceholder,
   minLength = 0,
   children,
+  size = 'sm',
 }: {
   open: boolean;
   onClose: () => void;
@@ -84,6 +85,7 @@ export function ConfirmDialog({
   promptPlaceholder?: string;
   minLength?: number;
   children?: ReactNode;
+  size?: 'sm' | 'md' | 'lg';
 }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -102,7 +104,7 @@ export function ConfirmDialog({
       open={open}
       onClose={onClose}
       title={title}
-      size="sm"
+      size={size}
       footer={
         <>
           <button className="btn btn-secondary" onClick={onClose} disabled={busy}>

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import clsx from 'clsx';
-import { CheckCircle2, FileCheck2, Lock, MessageSquare, RotateCcw, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Clock, FileCheck2, Lock, MessageSquare, PackageCheck, RotateCcw, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react';
 import { useDb } from '@/ui/hooks';
 import { Badge, Callout, Card, PageHeader, ProgressBar, StatusBadge } from '@/ui/kit';
 import { ConfirmDialog } from '@/ui/Modal';
 import { act, ok } from '@/ui/toast';
 import { FieldDataPanel, ValidationList } from '@/ui/FieldData';
 import { DocList, jobDocuments } from '@/ui/DocList';
-import { qaApprove, qaComment, qaEvaluation, qaRequestRevision } from '@/api/qa';
+import { customerPackage, qaApprove, qaComment, qaEvaluation, qaRequestRevision, type PackageItem } from '@/api/qa';
 import { closeJob } from '@/api/jobs';
 import { fmtDateTime } from '@/lib/format';
 import { svcNames } from '@/ui/jobBits';
@@ -30,6 +30,7 @@ export default function QaReview() {
   const ev = qaEvaluation(db, job.id);
   const inReview = job.status === 'qa_review';
   const docs = jobDocuments(db, job);
+  const pkg = customerPackage(db, job);
   const legacy = job.source === 'eproject' && !ev.ok;
 
   return (
@@ -112,6 +113,14 @@ export default function QaReview() {
             )}
             <ValidationList items={ev.items} />
           </Card>
+          <Card title="Customer document package" subtitle="Consolidated here – approval releases the reports and the e-Certificate to the SIM portal together" actions={<PackageCheck className="h-4 w-4 text-ink-muted" />}>
+            <ul className="space-y-2.5">
+              {pkg.map((d) => (
+                <PackageRow key={d.key} d={d} />
+              ))}
+            </ul>
+            <p className="mt-3 border-t border-line pt-2 text-2xs text-ink-muted">Export documents (LS/LHV) and the wet-signed ROI are internal; they are listed under Documents.</p>
+          </Card>
           <Card title="Review notes" subtitle="Visible to operations and the surveyor">
             <ul className="mb-3 space-y-2">
               {job.qaComments.length === 0 && <li className="text-xs text-ink-muted">No notes yet.</li>}
@@ -169,5 +178,28 @@ export default function QaReview() {
         }}
       />
     </div>
+  );
+}
+
+function PackageRow({ d }: { d: PackageItem }) {
+  const icon = {
+    ready: <CheckCircle2 className="h-4 w-4 text-teal-600" />,
+    waiting: <Clock className="h-4 w-4 text-amber-600" />,
+    later: <CircleDashed className="h-4 w-4 text-slate-400" />,
+    missing: <XCircle className="h-4 w-4 text-red-600" />,
+  }[d.state];
+  return (
+    <li className="flex items-start gap-2.5">
+      <span className="mt-0.5 shrink-0">{icon}</span>
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-medium text-ink">
+          {d.label} <Badge tone={d.released ? 'teal' : 'gray'}>{d.source}</Badge>
+        </p>
+        <p className="text-2xs text-ink-muted">
+          {d.number && <span className="num">{d.number} · </span>}
+          {d.note}
+        </p>
+      </div>
+    </li>
   );
 }

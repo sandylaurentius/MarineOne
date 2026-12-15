@@ -2,7 +2,7 @@
  * Marine One shared data model.
  * Every operational record carries the Job ID (job.id, e.g. MO-2027-000128),
  * which is the single key across Order Hub, Dispatch, DEV, SIMLAB, QA/QC,
- * e-Certificate, ERP Pranata billing and the SIM customer portal.
+ * e-Certificate, ERP billing and the SIM customer portal.
  */
 export type ID = string;
 export type ISO = string;
@@ -252,6 +252,14 @@ export interface PricingQuote {
   quotedAt: ISO;
 }
 
+/** ERP order classification: Bidang Jasa sets the ERP Order Type; Kelompok and Objek Komoditi ERP come from the same ERP master that SIMLAB uses. */
+export interface ErpClassification {
+  bidangJasa: string;
+  orderType: string;
+  kelompokKomoditi: string;
+  objekKomoditi: string;
+}
+
 export interface ContainerItem {
   number: string;
   size: '20' | '40' | '45';
@@ -284,6 +292,12 @@ export interface Job {
   surveyorId?: ID;
   workOrderNo?: string;
   eProjectRef?: string;
+  /** ERP classification, captured once in Order Hub and sent unchanged to ERP and SIMLAB. Required to confirm. */
+  erp?: ErpClassification;
+  /** ERP sales order created on confirmation (simulated); PENDING_ERP_SYNC while ERP is unreachable. */
+  erpOrderNo?: string;
+  /** SIMLAB analysis request created on confirmation of a laboratory job (simulated); PENDING_SIMLAB_SYNC while SIMLAB is unreachable. */
+  simlabRequestNo?: string;
   certificateId?: ID;
   invoiceId?: ID;
   reportIds: ID[];
@@ -500,7 +514,11 @@ export interface Evidence {
 
 /* ---------- Lab ---------- */
 
-export type LabStatus = 'in_transit' | 'received' | 'preparation' | 'testing' | 'results_entered' | 'verified' | 'coa_issued';
+/**
+ * Laboratory progress as reported by SIMLAB. Marine One registers the sample by API and then only receives
+ * updates: analysis, verification and the Certificate of Analysis are done in SIMLAB.
+ */
+export type LabStatus = 'in_transit' | 'received' | 'preparation' | 'testing' | 'verification' | 'coa_issued';
 export interface LabSample {
   id: ID;
   sampleNo: string;
@@ -515,20 +533,27 @@ export interface LabSample {
   receivedAt?: ISO;
   status: LabStatus;
   spec: Record<string, { min?: number; max?: number }>;
+  /** Sample reference in SIMLAB. */
   simlabRef: string;
+  /** SIMLAB analysis request the sample is registered to (one per Job ID). */
+  simlabRequestNo?: string;
+  /** Whether the sample registration reached SIMLAB, or is queued because SIMLAB is unreachable. */
+  apiStatus: 'sent' | 'queued';
+  /** Progress updates received from SIMLAB, oldest first. */
+  events: { status: LabStatus; at: ISO }[];
   coaNo?: string;
   coaIssuedAt?: ISO;
   updatedAt: ISO;
 }
+/** Read-only copy of the results SIMLAB sends with the COA. Names are as reported by SIMLAB. */
 export interface LabResult {
   id: ID;
   sampleId: ID;
   jobId: ID;
   values: Record<string, number>;
-  enteredBy: ID;
-  enteredAt: ISO;
-  verifiedBy?: ID;
-  verifiedAt?: ISO;
+  receivedAt: ISO;
+  analyst: string;
+  verifiedBy: string;
 }
 
 /* ---------- Documents & finance ---------- */
@@ -665,7 +690,7 @@ export interface ActivityLog {
   details?: string;
 }
 
-export type IntegrationSystem = 'eProject' | 'SIMLAB' | 'e-Certificate' | 'ERP Pranata' | 'AIS Feed' | 'DEV Sync';
+export type IntegrationSystem = 'eProject' | 'SIMLAB' | 'e-Certificate' | 'ERP' | 'AIS Feed' | 'DEV Sync';
 export interface IntegrationMessage {
   id: ID;
   at: ISO;

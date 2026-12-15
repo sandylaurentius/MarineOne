@@ -234,7 +234,7 @@ export default function Dashboard() {
           <ul className="divide-y divide-line">
             {activity.map((a) => (
               <li key={a.id} className="flex items-start gap-3 px-4 py-2">
-                <span className="mt-0.5 w-12 shrink-0 rounded bg-navy-50 py-0.5 text-center font-mono text-[10px] font-semibold text-navy-600">{a.app}</span>
+                <span className="mt-0.5 w-12 shrink-0 rounded bg-navy-50 py-0.5 text-center font-mono text-[10px] font-semibold text-navy-600">{a.app === 'INTEGRATION' ? 'API' : a.app}</span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] text-ink">
                     {a.action}

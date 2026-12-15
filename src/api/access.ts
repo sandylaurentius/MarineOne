@@ -4,6 +4,7 @@
  */
 import type { Certificate, Invoice, Job, Report, ServerDB, User } from '@/data/types';
 import { fmtDateTime } from '@/lib/format';
+import { LAB_STATUS_LABEL } from './lab';
 
 export function customerJobs(db: ServerDB, customerId: string): Job[] {
   return Object.values(db.jobs)
@@ -50,7 +51,9 @@ export function customerTimeline(db: ServerDB, job: Job): TimelineStep[] {
     note: after(['revision']) ? 'Additional evidence requested by QA/QC – surveyor completing checks' : after(['accepted']) ? 'Surveyor accepted the work order' : job.fieldSubmittedAt ? `Field work submitted ${fmtDateTime(job.fieldSubmittedAt)}` : undefined,
   });
   if (job.labRequired) {
-    steps.push({ key: 'lab', label: 'Laboratory Testing', state: job.labCompletedAt ? 'done' : s === 'lab_testing' ? 'current' : 'pending', at: job.labCompletedAt, note: s === 'lab_testing' ? 'Samples registered in SIMLAB (simulated)' : job.labCompletedAt ? 'Certificate of Analysis issued' : undefined });
+    const sample = Object.values(db.labSamples).find((x) => x.jobId === job.id);
+    const labNote = sample ? `SIMLAB: ${LAB_STATUS_LABEL[sample.status]}` : 'Samples on the way to the laboratory';
+    steps.push({ key: 'lab', label: 'Laboratory Testing', state: job.labCompletedAt ? 'done' : s === 'lab_testing' ? 'current' : 'pending', at: job.labCompletedAt, note: s === 'lab_testing' ? labNote : job.labCompletedAt ? 'Certificate of Analysis issued by SIMLAB' : undefined });
   } else {
     steps.push({ key: 'lab', label: 'Laboratory Testing', state: 'skipped', note: 'Not applicable for this service' });
   }
