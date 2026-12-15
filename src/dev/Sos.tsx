@@ -7,7 +7,7 @@ import { nowIso } from '@/lib/clock';
 import { fmtCoord, fmtDateTime, fmtRelative } from '@/lib/format';
 import { Badge, Callout, Spinner, Toggle } from '@/ui/kit';
 import { toast } from '@/ui/toast';
-import { getFix, useDevUser, useDeviceState, workOrderView, type Fix } from './common';
+import { getFix, useDevUser, useDeviceState, warnNotSavedOnDevice, workOrderView, type Fix } from './common';
 
 const INCIDENTS = ['Medical emergency', 'Fall / injury', 'Person overboard', 'Fire / gas leak', 'Security threat', 'Launch boat / transfer incident', 'Drill / test'];
 const HOLD_MS = 2000;
@@ -50,9 +50,13 @@ export default function Sos() {
   const fire = () => {
     const at = nowIso();
     const f = fix ?? { lat: site.lat, lng: site.lng, source: 'simulated' as const };
-    enqueue('sos.raise', jobId || undefined, { jobId: jobId || undefined, lat: f.lat, lng: f.lng, gpsSource: f.source, incidentType: incident, description: desc.trim() || '(no description)', at }, 'EMERGENCY SOS', 1);
+    const saved = enqueue('sos.raise', jobId || undefined, { jobId: jobId || undefined, lat: f.lat, lng: f.lng, gpsSource: f.source, incidentType: incident, description: desc.trim() || '(no description)', at }, 'EMERGENCY SOS', 1);
     setSentAt(at);
-    toast.error('SOS raised (demo)', online ? 'Delivered to Command Center Survey Operations. No external message was sent.' : 'Offline – SOS is first in the queue and is sent the moment a connection is available.');
+    void saved.then((ok) =>
+      ok
+        ? toast.error('SOS raised (demo)', online ? 'Delivered to Command Center Survey Operations. No external message was sent.' : 'Offline – SOS is first in the queue and is sent the moment a connection is available.')
+        : warnNotSavedOnDevice('SOS raised (demo) – not saved on this device'),
+    );
   };
 
   const begin = () => {

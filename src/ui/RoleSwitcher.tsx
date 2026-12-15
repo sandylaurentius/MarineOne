@@ -28,7 +28,7 @@ export function useSwitchTo() {
 }
 
 /** nameClassName: when the name and role appear beside the avatar (default: from md). */
-export function RoleSwitcher({ user, app, dark, nameClassName = 'hidden md:block' }: { user: User; app: AppKey; dark?: boolean; nameClassName?: string }) {
+export function RoleSwitcher({ user, app, dark, nameClassName = 'hidden md:block', chevronClassName }: { user: User; app: AppKey; dark?: boolean; nameClassName?: string; chevronClassName?: string }) {
   const db = useStore((s) => s.db);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -53,7 +53,7 @@ export function RoleSwitcher({ user, app, dark, nameClassName = 'hidden md:block
             {user.customerId ? db.customers[user.customerId]?.name ?? roleName(user, db.roles) : roleName(user, db.roles)}
           </span>
         </span>
-        <ChevronDown className={clsx('h-4 w-4', dark ? 'text-white/60' : 'text-ink-muted')} />
+        <ChevronDown className={clsx('h-4 w-4', dark ? 'text-white/60' : 'text-ink-muted', chevronClassName)} />
       </button>
       {open && (
         <div className="absolute right-0 z-[60] mt-2 w-[300px] overflow-hidden rounded-lg border border-line bg-white shadow-pop" role="menu">

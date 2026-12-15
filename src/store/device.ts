@@ -8,7 +8,7 @@
 import { create } from 'zustand';
 import type { DeviceState, Evidence, InspectionDraft, JobStatus, LocalEvidence, SyncOp, SyncOpType, WorkOrderSnapshot } from '@/data/types';
 import { commit, getDB, onDemoReset, useStore } from './db';
-import { loadDevice, saveDevice } from './persistence';
+import { isMemoryMode, loadDevice, requestPersistentStorage, saveDevice, storageEstimate, type PersistStatus, type StorageUse } from './persistence';
 import { nowIso, nowMs } from '@/lib/clock';
 import { uid } from '@/lib/ids';
 import { ApiError } from '@/api/core';
@@ -19,9 +19,16 @@ interface DeviceStore {
   navOnline: boolean;
   syncing: boolean;
   lastError?: string;
+  /** When the device state last reached the browser's storage. */
+  savedAt?: string;
+  /** Why the last write to the browser's storage failed; cleared by the next successful write. */
+  saveError?: string;
+  /** Answer to navigator.storage.persist(): may the browser delete this site's data when space runs low? */
+  persist: PersistStatus;
+  storage?: StorageUse;
 }
 
-export const useDevice = create<DeviceStore>(() => ({ state: null, navOnline: typeof navigator === 'undefined' ? true : navigator.onLine, syncing: false }));
+export const useDevice = create<DeviceStore>(() => ({ state: null, navOnline: typeof navigator === 'undefined' ? true : navigator.onLine, syncing: false, persist: 'checking' }));
 
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('marine-one-device') : null;
 const WIN_ID = Math.random().toString(36).slice(2);
@@ -54,7 +61,7 @@ function freshState(surveyorId: string): DeviceState {
 export async function loadDeviceFor(surveyorId: string, forceFresh = false) {
   if (forceFresh) {
     // demo reset: drop any debounced write of the old state
-    if (saveTimer !== undefined) window.clearTimeout(saveTimer);
+    if (saveTimer !== undefined) clearTimeout(saveTimer);
     saveTimer = undefined;
     pendingState = undefined;
   } else flushDeviceSave();
@@ -63,7 +70,8 @@ export async function loadDeviceFor(surveyorId: string, forceFresh = false) {
     s = freshState(surveyorId);
     await saveDevice(s);
   }
-  useDevice.setState({ state: s });
+  // without IndexedDB the device state lives only in this tab's memory: say so from the first screen
+  useDevice.setState({ state: s, savedAt: s.savedAt, ...(isMemoryMode() ? { saveError: NO_STORAGE } : {}) });
   if (isOnline(s)) {
     refreshWorkOrders();
     void flushQueue();
@@ -88,22 +96,76 @@ export function mutateDevice(fn: (s: DeviceState) => void) {
   scheduleDeviceSave(next);
 }
 
-/* Persist + broadcast at most every 350 ms (typing in forms mutates the state on every keystroke). */
-let saveTimer: number | undefined;
+/*
+ * Saving to the browser's storage (IndexedDB).
+ * Ordinary changes are written at most every 350 ms, because typing in a form changes the state on every
+ * keystroke. Anything put in the sync queue (photo, report, SOS, status change) is written at once by
+ * saveDeviceNow(), so it survives the app being killed right after the surveyor sees "saved on device".
+ * Writes go out in call order and each one carries the whole latest state, so a later write never loses
+ * to an earlier one.
+ */
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let pendingState: DeviceState | undefined;
+let immediateSave: Promise<boolean> | undefined;
+
 function scheduleDeviceSave(next: DeviceState) {
   pendingState = next;
   if (saveTimer !== undefined) return;
-  saveTimer = window.setTimeout(flushDeviceSave, 350);
+  saveTimer = setTimeout(flushDeviceSave, 350);
 }
+
+const NO_STORAGE = 'browser storage is unavailable';
+
+function storageErrorText(err: unknown): string {
+  const name = err instanceof Error || (typeof DOMException !== 'undefined' && err instanceof DOMException) ? err.name : '';
+  return name === 'QuotaExceededError' ? 'storage is full' : 'storage error';
+}
+
+async function writeDeviceState(st: DeviceState): Promise<boolean> {
+  channel?.postMessage({ from: WIN_ID, state: st });
+  const at = nowIso();
+  try {
+    // the stored copy carries its save time, so the sync center can show it after the app is reopened
+    await saveDevice({ ...st, savedAt: at });
+    if (isMemoryMode()) {
+      // IndexedDB could not be opened, so the write reached only this tab's memory
+      useDevice.setState({ saveError: NO_STORAGE });
+      return false;
+    }
+    useDevice.setState({ savedAt: at, saveError: undefined });
+    return true;
+  } catch (err) {
+    console.warn('[Marine One] could not save the device state', err);
+    useDevice.setState({ saveError: storageErrorText(err) });
+    return false;
+  }
+}
+
+/** Write the pending change now (page hidden or closed, switching surveyor). */
 export function flushDeviceSave() {
-  if (saveTimer !== undefined) window.clearTimeout(saveTimer);
+  if (saveTimer !== undefined) clearTimeout(saveTimer);
   saveTimer = undefined;
   const st = pendingState;
   pendingState = undefined;
-  if (!st) return;
-  void saveDevice(st);
-  channel?.postMessage({ from: WIN_ID, state: st });
+  if (st) void writeDeviceState(st);
+}
+
+/**
+ * Write the device state without the 350 ms delay; resolves true once it is in the browser's storage, false if
+ * the write failed or the browser has no usable storage (the state then lives only in memory and saveError says
+ * why). The write starts after the current handler finishes, so changes made together (queue item + local
+ * status) go into one write.
+ */
+export function saveDeviceNow(): Promise<boolean> {
+  immediateSave ??= Promise.resolve().then(() => {
+    immediateSave = undefined;
+    if (saveTimer !== undefined) clearTimeout(saveTimer);
+    saveTimer = undefined;
+    pendingState = undefined;
+    const st = useDevice.getState().state;
+    return st ? writeDeviceState(st) : false;
+  });
+  return immediateSave;
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flushDeviceSave);
@@ -219,7 +281,12 @@ const LABELS: Record<SyncOpType, string> = {
   'lab.dispatch': 'Dispatch sample',
 };
 
-export function enqueue(type: SyncOpType, jobId: string | undefined, payload: Record<string, unknown>, label?: string, sizeKb = 1) {
+/**
+ * Queue an action for the Command Center. The queue is written to the device's storage at once; the promise
+ * says whether that write succeeded, so the screen confirms "saved on device" only when it is true.
+ * Sending starts after the write.
+ */
+export function enqueue(type: SyncOpType, jobId: string | undefined, payload: Record<string, unknown>, label?: string, sizeKb = 1): Promise<boolean> {
   mutateDevice((d) => {
     if (type === 'inspection.save') {
       const idx = d.queue.findIndex((q) => q.type === 'inspection.save' && q.jobId === jobId && q.status !== 'processing');
@@ -232,7 +299,9 @@ export function enqueue(type: SyncOpType, jobId: string | undefined, payload: Re
     if (type === 'sos.raise') d.queue.unshift(op);
     else d.queue.push(op);
   });
-  void flushQueue();
+  const saved = saveDeviceNow();
+  void saved.then(() => flushQueue());
+  return saved;
 }
 
 let flushing = false;
@@ -396,6 +465,23 @@ export function heartbeat() {
   }
 }
 
+/* ---------------- keeping the offline data on the device ---------------- */
+
+let persistAsked = false;
+/** Ask once per session (again with force, from the sync center) that the browser keep this site's data. */
+export async function ensurePersistentStorage(force = false) {
+  if (persistAsked && !force) return;
+  persistAsked = true;
+  useDevice.setState({ persist: 'checking' });
+  const persist = await requestPersistentStorage();
+  useDevice.setState({ persist });
+  await refreshStorageEstimate();
+}
+
+export async function refreshStorageEstimate() {
+  useDevice.setState({ storage: await storageEstimate() });
+}
+
 /* ---------------- local actions used by the DEV UI ---------------- */
 
 export function emptyDraft(jobId: string): InspectionDraft {
@@ -409,14 +495,15 @@ export function updateDraft(jobId: string, fn: (d: InspectionDraft) => Inspectio
   });
 }
 
-export function saveDraftToServer(jobId: string, progress: number) {
+/** Queue the draft for the Command Center; true once it is saved on the device. */
+export function saveDraftToServer(jobId: string, progress: number): Promise<boolean> {
   const s = useDevice.getState().state;
   const draft = s?.drafts[jobId];
-  if (!draft) return;
+  if (!draft) return Promise.resolve(true);
   mutateDevice((d) => {
     if (d.drafts[jobId]) d.drafts[jobId] = { ...d.drafts[jobId], savedAt: nowIso() };
   });
-  enqueue('inspection.save', jobId, { draft, progress }, undefined, Math.round(JSON.stringify(draft).length / 1024) + 1);
+  return enqueue('inspection.save', jobId, { draft, progress }, undefined, Math.round(JSON.stringify(draft).length / 1024) + 1);
 }
 
 export function setLocalStatus(jobId: string, status: JobStatus) {
@@ -425,14 +512,15 @@ export function setLocalStatus(jobId: string, status: JobStatus) {
   });
 }
 
-export function addLocalEvidence(ev: LocalEvidence) {
+/** Add a captured photo (its image is already stored by putBlob) and queue the upload; true once saved on the device. */
+export function addLocalEvidence(ev: LocalEvidence): Promise<boolean> {
   mutateDevice((d) => {
     d.evidence[ev.id] = ev;
     devLog(d, `Evidence captured: ${ev.object}`, 'info');
   });
   const { syncStatus: _s, ...payload } = ev;
   void _s;
-  enqueue('evidence.upload', ev.jobId, { evidence: payload }, `Upload evidence – ${ev.object}`, ev.sizeKb);
+  return enqueue('evidence.upload', ev.jobId, { evidence: payload }, `Upload evidence – ${ev.object}`, ev.sizeKb);
 }
 
 export function deleteLocalEvidence(evidenceId: string) {

@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { Calculator, Camera, ClipboardList, History, Home, MoreHorizontal, RefreshCw, Siren, Wifi, WifiOff, X, Signal } from 'lucide-react';
 import { useStore } from '@/store/db';
 import { useSessionUser, APP_OF_ROLE } from '@/store/session';
-import { flushQueue, isOnline, loadDeviceFor, refreshWorkOrders, useDevice, heartbeat } from '@/store/device';
+import { ensurePersistentStorage, flushQueue, isOnline, loadDeviceFor, refreshWorkOrders, useDevice, heartbeat } from '@/store/device';
 import { NotificationBell } from '@/ui/Notifications';
 import { RoleSwitcher } from '@/ui/RoleSwitcher';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
@@ -28,12 +28,16 @@ export default function DevLayout() {
   const state = useDevice((s) => s.state);
   const navOnline = useDevice((s) => s.navOnline);
   const syncing = useDevice((s) => s.syncing);
+  const saveError = useDevice((s) => s.saveError);
   const tablet = useMediaQuery('(min-width: 900px)');
   const [moreOpen, setMoreOpen] = useState(false);
   const surveyorId = user?.role === 'surveyor' ? user.id : undefined;
 
   useEffect(() => {
-    if (surveyorId) void loadDeviceFor(surveyorId);
+    if (!surveyorId) return;
+    void loadDeviceFor(surveyorId);
+    // ask the browser to keep the offline data when the device runs low on space (once per session)
+    void ensurePersistentStorage();
   }, [surveyorId]);
 
   // Re-download work orders whenever this surveyor's jobs change on the server
@@ -78,30 +82,45 @@ export default function DevLayout() {
   const pending = state.queue.length;
   const failed = state.queue.filter((q) => q.status === 'failed').length;
   const conn = !navOnline ? 'offline' : state.simulatedOffline ? 'sim-offline' : state.poorConnectivity ? 'poor' : 'online';
+  const connLabel = conn === 'online' ? 'Online' : conn === 'poor' ? 'Weak signal' : conn === 'sim-offline' ? 'Offline (sim.)' : 'Offline';
 
   const header = (
     <header className="z-40 shrink-0 bg-navy text-white" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="flex h-14 items-center gap-2 px-3">
-        <div className="min-w-0 flex-1 whitespace-nowrap leading-none">
-          <div className="font-heading text-[13px] font-bold tracking-[0.06em] sm:text-[14px] sm:tracking-[0.08em]">
-            MARINE <span className="text-teal-300">ONE</span> <span className="ml-1 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider">DEV</span>
+      <div className="flex h-14 items-center gap-1.5 px-2.5 sm:gap-2 sm:px-3">
+        <div className="min-w-0 flex-1 leading-none">
+          {/* On a very narrow screen the wordmark truncates; it never runs under the buttons, and the DEV badge stays whole. */}
+          <div className="flex min-w-0 items-center font-heading text-[13px] font-bold tracking-[0.06em] sm:text-[14px] sm:tracking-[0.08em]">
+            <span className="min-w-0 truncate">
+              MARINE <span className="text-teal-300">ONE</span>
+            </span>
+            <span className="ml-1 shrink-0 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider">DEV</span>
           </div>
           {/* Full tagline where it fits; phones show the brand only rather than a truncated sentence. */}
           <div className="mt-1 hidden truncate text-[11px] text-white/60 sm:block">Capture in the Field. Verify with Confidence. Deliver Faster.</div>
         </div>
-        <button onClick={() => nav('/dev/sync')} className={clsx('flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold', conn === 'online' ? 'bg-teal-500/20 text-teal-200' : conn === 'poor' ? 'bg-amber-400/20 text-amber-200' : 'bg-red-500/25 text-red-100')} aria-label="Connectivity and sync">
+        {/* Phones show only the icon (the offline banner below says it in words) with the pending count on its corner. */}
+        <button onClick={() => nav('/dev/sync')} title={connLabel} className={clsx('relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold min-[520px]:px-2.5', conn === 'online' ? 'bg-teal-500/20 text-teal-200' : conn === 'poor' ? 'bg-amber-400/20 text-amber-200' : 'bg-red-500/25 text-red-100')} aria-label="Connectivity and sync">
           {conn === 'online' ? <Wifi className="h-3.5 w-3.5" /> : conn === 'poor' ? <Signal className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-          <span className={clsx(conn === 'online' && 'hidden min-[420px]:inline')}>{conn === 'online' ? 'Online' : conn === 'poor' ? 'Weak signal' : conn === 'sim-offline' ? 'Offline (sim.)' : 'Offline'}</span>
-          {pending > 0 && <span className={clsx('rounded-full px-1.5 text-[10px]', failed ? 'bg-red-500 text-white' : 'bg-white/20')}>{syncing ? <RefreshCw className="inline h-3 w-3 animate-spin" /> : pending}</span>}
+          <span className="hidden min-[520px]:inline">{connLabel}</span>
+          {pending > 0 && (
+            <span className={clsx('absolute -right-1 -top-1.5 min-w-[18px] rounded-full px-1 text-center text-[10px] leading-[18px] min-[520px]:static min-[520px]:min-w-0 min-[520px]:px-1.5 min-[520px]:leading-4', failed ? 'bg-red-500 text-white' : 'bg-amber-400 text-navy-900 min-[520px]:bg-white/20 min-[520px]:text-current')}>
+              {syncing ? <RefreshCw className="inline h-3 w-3 animate-spin" /> : pending}
+            </span>
+          )}
         </button>
-        <button onClick={() => nav('/dev/sos')} className="inline-flex h-9 items-center gap-1 rounded-full bg-red-600 px-2.5 text-[11px] font-bold tracking-wide text-white shadow hover:bg-red-700" aria-label="Emergency SOS">
+        <button onClick={() => nav('/dev/sos')} className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-red-600 px-2 text-[11px] font-bold tracking-wide text-white shadow hover:bg-red-700 sm:px-2.5" aria-label="Emergency SOS">
           <Siren className="h-4 w-4" /> SOS
         </button>
         <LangToggle dark className="hidden sm:inline-flex" />
         <NotificationBell user={user} app="dev" dark />
-        <RoleSwitcher user={user} app="dev" dark />
+        <RoleSwitcher user={user} app="dev" dark chevronClassName="hidden sm:block" />
       </div>
-      {conn !== 'online' && conn !== 'poor' && <div className="bg-amber-400 px-3 py-1 text-center text-[11px] font-semibold text-amber-950">Offline – work is saved on this device and syncs automatically ({pending} pending)</div>}
+      {conn !== 'online' && conn !== 'poor' && !saveError && <div className="bg-amber-400 px-3 py-1 text-center text-[11px] font-semibold text-amber-950">Offline – work is saved on this device and syncs automatically ({pending} pending)</div>}
+      {saveError && (
+        <div role="alert" className="bg-red-600 px-3 py-1 text-center text-[11px] font-semibold text-white">
+          {`Not saved on this device (${saveError}). Keep the app open until everything is synced.`}
+        </div>
+      )}
     </header>
   );
 

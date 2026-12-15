@@ -12,7 +12,7 @@ import { fmtDate, fmtDateTime, fmtNum } from '@/lib/format';
 import { Badge, Callout, ProgressBar } from '@/ui/kit';
 import { ConfirmDialog } from '@/ui/Modal';
 import { toast } from '@/ui/toast';
-import { useDevUser, useWorkOrder, type WorkOrderView } from './common';
+import { useDevUser, useWorkOrder, warnNotSavedOnDevice, type WorkOrderView } from './common';
 import { EDITABLE, JobBar, JobScreen, MissingJob, NotStarted, SUBMITTED, useLocalEval } from './bits';
 
 function fixLink(jobId: string, it: CheckItem): string | undefined {
@@ -93,10 +93,15 @@ export default function Submit() {
     if (!ev?.ok || !d) return;
     const at = nowIso();
     const payload: InspectionDraft = { ...d, declaration: d.declaration ?? { accepted: true, at, name: user.name }, updatedAt: at };
-    enqueue('job.submit', j.id, { draft: payload, at }, view.status === 'revision' ? 'Resubmit report to QA/QC' : 'Submit report to QA/QC', Math.round(JSON.stringify(payload).length / 1024) + 1);
+    const saved = enqueue('job.submit', j.id, { draft: payload, at }, view.status === 'revision' ? 'Resubmit report to QA/QC' : 'Submit report to QA/QC', Math.round(JSON.stringify(payload).length / 1024) + 1);
     setLocalStatus(j.id, j.labRequired ? 'lab_testing' : 'qa_review');
-    toast.success(view.status === 'revision' ? 'Report resubmitted' : 'Report submitted', online ? `QA/QC is notified${pendingUploads ? ` after ${pendingUploads} photo upload(s) complete` : ''}.` : 'Offline – the report and photos are queued and will be delivered automatically.');
     nav(`/dev/jobs/${j.id}`);
+    // the queue and the new local status are written together; confirm only once they are on the device
+    void saved.then((ok) =>
+      ok
+        ? toast.success(view.status === 'revision' ? 'Report resubmitted' : 'Report submitted', online ? `QA/QC is notified${pendingUploads ? ` after ${pendingUploads} photo upload(s) complete` : ''}.` : 'Offline – the report and photos are queued and will be delivered automatically.')
+        : warnNotSavedOnDevice('Report not saved on this device'),
+    );
   };
 
   return (

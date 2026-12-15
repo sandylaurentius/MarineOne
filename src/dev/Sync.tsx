@@ -1,12 +1,74 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import clsx from 'clsx';
-import { CheckCircle2, CircleAlert, CloudOff, Info, RefreshCw, RotateCcw, Signal, Trash2, Wifi, XCircle } from 'lucide-react';
-import { discardOp, flushQueue, isOnline, retryFailed, setPoorConnectivity, setSimulatedOffline, useDevice } from '@/store/device';
-import { fmtDateTime, fmtRelative, fmtTime } from '@/lib/format';
+import { CheckCircle2, CircleAlert, CloudOff, HardDrive, Info, RefreshCw, RotateCcw, Signal, Trash2, Wifi, XCircle } from 'lucide-react';
+import { discardOp, ensurePersistentStorage, flushQueue, isOnline, refreshStorageEstimate, retryFailed, setPoorConnectivity, setSimulatedOffline, useDevice } from '@/store/device';
+import type { PersistStatus } from '@/store/persistence';
+import { fmtDateTime, fmtNum, fmtRelative, fmtTime } from '@/lib/format';
 import { Badge, Callout, Card, EmptyState, Toggle } from '@/ui/kit';
 import { ConfirmDialog } from '@/ui/Modal';
 import { toast } from '@/ui/toast';
 import { useDeviceState } from './common';
+
+const PERSIST: Record<PersistStatus, { tone: 'green' | 'amber' | 'gray'; label: string; note: string }> = {
+  checking: { tone: 'gray', label: 'Checking…', note: 'Asking the browser whether it keeps this data.' },
+  granted: { tone: 'green', label: 'Yes', note: 'The browser keeps the offline data even when the device runs low on space.' },
+  denied: {
+    tone: 'amber',
+    label: 'Not guaranteed',
+    note: 'The browser may delete data that is not yet synced when the device runs low on space. Sync before long periods offline; installing the app on the home screen may let the browser keep it.',
+  },
+  unsupported: { tone: 'gray', label: 'Not available', note: 'This browser cannot promise to keep the data. Sync as soon as there is a connection.' },
+};
+
+/** What the surveyor can do about a failed save, by its cause (see storageErrorText and NO_STORAGE in the device store). */
+const SAVE_HINT: Record<string, string> = {
+  'storage is full': 'Free up space on the device.',
+  'browser storage is unavailable': 'A private window or site data blocked in the browser settings can cause this.',
+};
+
+const mb = (bytes: number) => `${fmtNum(bytes / 1048576, bytes < 10 * 1048576 ? 1 : 0)} MB`;
+/** Clock time with seconds, to show that a change reached the device's storage at once. */
+const withSeconds = (iso: string) => `${fmtTime(iso)}:${String(new Date(iso).getUTCSeconds()).padStart(2, '0')}`;
+
+function StorageCard() {
+  const persist = useDevice((x) => x.persist);
+  const storage = useDevice((x) => x.storage);
+  const savedAt = useDevice((x) => x.savedAt);
+  const saveError = useDevice((x) => x.saveError);
+  const queued = useDevice((x) => x.state?.queue.length ?? 0);
+  useEffect(() => {
+    void refreshStorageEstimate();
+  }, [queued, savedAt]);
+  const p = PERSIST[persist];
+  return (
+    <Card title="Storage on this device" subtitle="Offline work stays in this browser's storage until the Command Center has it">
+      <dl className="grid grid-cols-1 gap-x-4 text-xs sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-y-2 [&>dd]:mb-2 sm:[&>dd]:mb-0">
+        <dt className="text-ink-muted">Last saved on the device</dt>
+        <dd className="num font-medium text-ink">{savedAt ? withSeconds(savedAt) : '—'}</dd>
+        <dt className="text-ink-muted">Kept when space runs low</dt>
+        <dd>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={p.tone}>{p.label}</Badge>
+            {persist === 'denied' && (
+              <button className="btn-secondary btn-sm" onClick={() => void ensurePersistentStorage(true)}>
+                Ask the browser again
+              </button>
+            )}
+          </div>
+          <p className="mt-1 text-ink-muted">{p.note}</p>
+        </dd>
+        <dt className="text-ink-muted">Space used</dt>
+        <dd className="text-ink">{storage ? `${mb(storage.usage)} of ${mb(storage.quota)} available to this app (browser estimate)` : 'Not reported by this browser'}</dd>
+      </dl>
+      {saveError && (
+        <Callout tone="danger" icon={<HardDrive />} className="mt-3" title={`Last save failed (${saveError})`}>
+          New work is kept only while the app stays open. Keep it open until the queue is synced.
+          {SAVE_HINT[saveError] && ` ${SAVE_HINT[saveError]}`}
+        </Callout>
+      )}
+    </Card>
+  );
+}
 
 export default function SyncCenter() {
   const s = useDeviceState()!;
@@ -115,6 +177,8 @@ export default function SyncCenter() {
           </ul>
         )}
       </Card>
+
+      <StorageCard />
 
       <Card title="Device log" pad={false}>
         {s.log.length === 0 ? (

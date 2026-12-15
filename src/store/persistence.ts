@@ -195,6 +195,47 @@ export async function saveDevice(state: DeviceState): Promise<void> {
     },
   );
 }
+/* ---------- keeping the data when the device runs low on space ---------- */
+
+/**
+ * granted: the browser keeps this site's data until the user clears it.
+ * denied: the browser may delete it when the device runs low on space (best-effort storage).
+ * unsupported: the browser has no persistent-storage API.
+ */
+export type PersistStatus = 'checking' | 'granted' | 'denied' | 'unsupported';
+export interface StorageUse {
+  usage: number;
+  quota: number;
+}
+
+/**
+ * Ask the browser to keep this site's storage (navigator.storage.persist). Browsers decide differently:
+ * Chromium answers by itself from how the site is used (for example installed to the home screen), Firefox asks
+ * the user. Nothing here can force a yes.
+ */
+export async function requestPersistentStorage(): Promise<PersistStatus> {
+  const sm = typeof navigator === 'undefined' ? undefined : navigator.storage;
+  if (!sm || typeof sm.persist !== 'function') return 'unsupported';
+  try {
+    if (typeof sm.persisted === 'function' && (await sm.persisted())) return 'granted';
+    return (await sm.persist()) ? 'granted' : 'denied';
+  } catch {
+    return 'denied';
+  }
+}
+
+/** The browser's estimate of the space this site uses and may use, if it gives one. */
+export async function storageEstimate(): Promise<StorageUse | undefined> {
+  const sm = typeof navigator === 'undefined' ? undefined : navigator.storage;
+  if (!sm || typeof sm.estimate !== 'function') return undefined;
+  try {
+    const e = await sm.estimate();
+    return typeof e.usage === 'number' && typeof e.quota === 'number' && e.quota > 0 ? { usage: e.usage, quota: e.quota } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function clearDevices(): Promise<void> {
   return withDb(
     async (db) => {

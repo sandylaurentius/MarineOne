@@ -5,6 +5,12 @@ import { haversineM } from '@/api/validation';
 import { CHECKIN_RADIUS_M } from '@/data/checklist';
 import { nowIso } from '@/lib/clock';
 import { sha256, toHex } from '@/lib/sha256';
+import { toast } from '@/ui/toast';
+
+/** Shown instead of "saved on device" when the write to the browser's storage failed (see saveDeviceNow). */
+export function warnNotSavedOnDevice(title = 'Not saved on this device') {
+  toast.error(title, 'It is kept only while the app stays open and is sent when there is a connection. Do not close the app until it is synced.');
+}
 
 export const DevUserContext = createContext<User | null>(null);
 export function useDevUser(): User {

@@ -83,7 +83,7 @@ Customers see only their own orders and QA-approved documents. Below 1024 px wid
 - Coal sampling, LPG custody, stuffing, bunker, pre-loading, lashing and on/off-hire forms, plus a generic form for the other services.
 - Evidence capture: camera, gallery or sample image, with annotation, timestamp, position source and SHA-256 hash.
 - Vessel history (including legacy I-Marine records), and a draft-survey calculator for practice.
-- Offline sync centre with an ordered upload queue.
+- Offline sync centre with an ordered upload queue, and the state of the device's storage: when it last saved, whether the browser has agreed to keep the data, and the space used.
 - SOS.
 - Submission with validation, a declaration, and the revision loop.
 
@@ -150,7 +150,7 @@ The job is for MV Borneo Pride at Taboneo anchorage, B/L 50,250 MT. The initial 
 
 - **Evidence gate:** MO-2027-000117 lists the missing mandatory items, and approval is refused.
 - **Revision loop:** MO-2027-000116 (Rizky Maulana) carries QA comments; fix and resubmit on DEV.
-- **Offline-first:** DEV → Sync centre → Offline mode. Keep working; on reconnect, items upload in their original order.
+- **Offline-first:** DEV → Sync centre → Offline mode. Keep working; on reconnect, items upload in their original order. A photo, report or SOS is in the device's storage before the screen confirms it, so it is still queued after the app is closed or killed and reopened.
 - **SOS:** DEV → SOS sends nothing outside the app. The alert reaches CC → Survey Operations → SOS, where it is acknowledged and resolved.
 - **Integration outage:** CC → Integrations → simulate an eProject, ERP or SIMLAB outage. Messages queue, and when the service is restored they are retried. With ERP or SIMLAB down, confirmation still works: the sales order and the analysis request get their numbers on restore, and the ERP order number is then sent to SIMLAB.
 - **Complaints with SLA:** SIM → Support → raise a complaint; CC → Complaints → reply, or resolve with an internal note. The customer sees only that the ticket is resolved, then closes or re-opens it.
@@ -189,6 +189,7 @@ To translate a new string, add `"English text": "Teks Indonesia"` to `src/i18n/i
 - **Persistence:** the store (zustand) is saved to IndexedDB (`marine-one-demo`).
 - **Cross-tab sync:** changes are broadcast to other tabs with `BroadcastChannel`. You can open CC, SIM and DEV in separate windows and see updates appear live. One "leader" tab runs the simulated AIS feed and the SLA monitor.
 - **DEV device model:** each surveyor device keeps its own work orders, drafts, evidence and upload queue. Offline mode and poor connectivity can be simulated, and the queue replays in order with SOS first.
+- **Device storage:** anything put in the upload queue (photo, report, SOS, status change, draft save) is written to IndexedDB before the screen says it is saved; ordinary edits such as typing are written at most every 350 ms. If a write fails, for example because the device is full, the app shows a red warning instead of the confirmation and keeps the item in memory until the next write succeeds. If the browser cannot use IndexedDB at all (as in some private windows, or with site data blocked), the demo runs in memory only: DEV never says "saved on device" and gives the reason in the sync centre, and the other screens show a banner that nothing is kept after the tab is closed. When DEV opens it asks the browser to keep its data when space runs low (`navigator.storage.persist()`); the sync centre shows the answer and can ask again.
 - **Documents:** PDFs (work order, field report, EIR, draft survey report, COA, certificate, invoice, LS/LHV/ROI export documents) are generated in the browser with jsPDF. Each carries the SUCOFINDO logo, Job ID, document number and the demo watermark; the electronically approved ones also carry a QR verification code. The ROI is a form for wet-ink signatures (one box per party, with a stamp area) and has no electronic approval line and no QR code.
 - **Map:** an offline GeoJSON (`src/data/geo/region.json`) drawn with d3-geo and d3-zoom, so no tile service is needed.
 
@@ -266,7 +267,9 @@ Two alternatives were considered and not chosen: routing everything through ERP 
 - **ROI signatures are recorded, not verified.** Marine One stores which wet-ink signatures operations ticked and the uploaded scan; it cannot check that a handwritten signature is genuine. The default list of signing parties (surveyor, master, shipper, buyer) is an assumption and can be edited per ROI. Scans over 1.5 MB keep only their file name in demo mode.
 - **Indonesian wording has not been reviewed.** The dictionary was written for this prototype and has not been checked by a professional translator or against SUCOFINDO's own Indonesian terminology. Screens added later without dictionary entries appear in English.
 - **PDF fonts:** the PDFs use the standard PDF fonts, so characters outside Western European Latin (e.g. Δ, Σ) are written out ("Delta", "Sum").
-- **Browser coverage:** tested only in Chromium, at 1440×900, 1024×768 and 390×844. Safari, Firefox and physical devices have not been tested.
+- **Keeping offline data depends on the browser.** The app asks for persistent storage, but cannot force it: Chromium decides on its own criteria (for example, whether the app is installed), and Firefox asks the user. Safari's behaviour has not been tested. Without it, the browser may delete data that is not yet synced when the device runs low on space.
+- **"Killed" was simulated.** The offline check kills the Chromium tab (a renderer crash, which skips the page-closing events) right after "saved on device". An app stopped by Android or iOS on a real phone has not been tested.
+- **Browser coverage:** tested only in Chromium, at 1440×900, 1024×768 and 390×844 (the DEV header also at 320–768 px wide). Safari, Firefox and physical devices have not been tested.
 
 ## Testing
 
@@ -274,11 +277,12 @@ Two alternatives were considered and not chosen: routing everything through ERP 
 npm test
 ```
 
-There are 59 unit tests:
+There are 69 unit tests:
 - draft survey calculation;
 - seed consistency, including a check that the seed does not depend on the time of day;
 - the SHA-256 fallback, checked against Node's crypto;
 - dispatch candidate ordering, complaint resolution and the ROI workflow;
+- the DEV device storage: queued work is in storage before it is confirmed, changes made together go into one write, the queue and last save time come back after a restart, a failed write is reported rather than confirmed, nothing is confirmed when the browser has no usable storage, typing is still written in batches, and the persistent-storage request;
 - the ERP classification and the SIMLAB link: required fields, matching codes on the ERP sales order and the SIMLAB request, outage queue and retry, edit and cancel sync, SIMLAB progress and the COA hand-over to QA/QC;
 - the translator: exact matches, variable parts, plurals, lists, guards against wrong partial matches, and a check of every dictionary entry.
 
@@ -314,6 +318,10 @@ node tests/e2e/draft-survey.cjs
 node tests/e2e/secondary.cjs
 ```
 
+```bash
+node tests/e2e/offline.cjs
+```
+
 Screenshots and downloaded PDFs go to `test-results/`. Set `BASE` to test another address. The checks select elements by their English text, so run them with the language set to English (the default). Latest results:
 
 | Check | Result |
@@ -322,8 +330,9 @@ Screenshots and downloaded PDFs go to `test-results/`. Set `BASE` to test anothe
 | Featured flow | 17 checkpoints, covering the 20 guide steps plus the blocked-approval case |
 | Draft survey flow | 13 checkpoints, including the SIMLAB progress updates, the COA from SIMLAB and the customer document package |
 | Secondary features | 15 checkpoints: reset, SIM order, integration outage, complaints (reply, internal resolution, close), offline SOS, verification, demo guide |
+| Offline safety | 8 checkpoints: the persistent-storage request, a photo and an SOS taken offline that are still queued after the tab is killed right after the confirmation, the storage-full warning, the DEV header at 320–768 px in English and Indonesian, delivery of the recovered queue, and a browser without usable storage, where nothing is confirmed as saved |
 
-All four passed with zero console errors.
+All five passed with zero console errors.
 
 ## Deployment
 

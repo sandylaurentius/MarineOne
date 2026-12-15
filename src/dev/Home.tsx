@@ -17,6 +17,7 @@ export default function DevHome() {
   const nav = useNavigate();
   const state = useDeviceState()!;
   const online = useDevice((s) => isOnline(s.state));
+  const saveError = useDevice((s) => s.saveError);
   const views = useWorkOrderViews();
   const services = useServices();
   const branch = useStore((s) => (user.branchId ? s.db?.branches[user.branchId] : undefined));
@@ -89,7 +90,7 @@ export default function DevHome() {
             <Mini label="Sent 24h" value={submittedToday} />
           </div>
         </div>
-        {!online && (
+        {!online && !saveError && (
           <Link to="/dev/sync" className="flex items-center gap-2 bg-amber-50 px-4 py-2 text-xs font-medium text-amber-900">
             <CloudOff className="h-4 w-4" /> Working offline – everything is stored on this device and synchronises automatically.
             <ChevronRight className="ml-auto h-4 w-4" />

@@ -933,6 +933,8 @@ export interface DeviceState {
   poorConnectivity: boolean;
   lastSyncAt?: ISO;
   lastDownloadAt?: ISO;
+  /** When this state was written to the browser's storage (set on the stored copy only). */
+  savedAt?: ISO;
   workOrders: Record<ID, WorkOrderSnapshot>;
   drafts: Record<ID, InspectionDraft>;
   evidence: Record<ID, LocalEvidence>;

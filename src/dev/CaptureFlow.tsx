@@ -11,7 +11,7 @@ import { fmtCoord, fmtDateTime } from '@/lib/format';
 import { uid } from '@/lib/ids';
 import { Badge, Callout, Field, Spinner, Toggle } from '@/ui/kit';
 import { showError, toast } from '@/ui/toast';
-import { getFix, processPhoto, readFileAsDataUrl, useDevUser, type Fix, type WorkOrderView } from './common';
+import { getFix, processPhoto, readFileAsDataUrl, useDevUser, warnNotSavedOnDevice, type Fix, type WorkOrderView } from './common';
 
 export const CATEGORY_ORDER: EvidenceCategory[] = ['overview', 'damage', 'container_no', 'seal', 'draft_mark', 'measurement', 'sampling', 'cargo', 'equipment', 'document', 'safety', 'other'];
 
@@ -137,8 +137,9 @@ export function CapturePanel({ view, request, onDone, onCancel }: { view: WorkOr
         synthetic: source === 'sample',
         syncStatus: 'pending',
       };
-      addLocalEvidence(ev);
-      toast.success('Evidence saved on device', `${p.sizeKb} KB · SHA-256 ${p.hash.slice(0, 12)}… · queued for upload`);
+      // confirm only once the photo record and its upload are in the device's storage
+      if (await addLocalEvidence(ev)) toast.success('Evidence saved on device', `${p.sizeKb} KB · SHA-256 ${p.hash.slice(0, 12)}… · queued for upload`);
+      else warnNotSavedOnDevice('Photo not saved on this device');
       onDone(ev);
     } catch (err) {
       showError(err);

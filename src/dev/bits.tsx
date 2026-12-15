@@ -13,7 +13,7 @@ import { evaluateJob, type CheckItem } from '@/api/validation';
 import { useMediaQuery } from '@/ui/hooks';
 import { StatusBadge, EmptyState } from '@/ui/kit';
 import { toast } from '@/ui/toast';
-import type { WorkOrderView } from './common';
+import { warnNotSavedOnDevice, type WorkOrderView } from './common';
 import { ClipboardX } from 'lucide-react';
 
 export const EDITABLE: JobStatus[] = ['in_progress', 'revision'];
@@ -135,13 +135,15 @@ export function JobBar({ view, current, items }: { view: WorkOrderView; current:
 export function ActionBar({ view, percent, extra, onSave, canSave = true }: { view: WorkOrderView; percent?: number; extra?: ReactNode; onSave?: () => void; canSave?: boolean }) {
   const nav = useNavigate();
   const online = useDevice((s) => isOnline(s.state));
+  const saveError = useDevice((s) => s.saveError);
   const editable = EDITABLE.includes(view.status);
   const savedAt = view.draft?.savedAt;
   const dirty = !!view.draft && (!savedAt || Date.parse(view.draft.updatedAt) > Date.parse(savedAt));
   const save = () => {
     if (onSave) onSave();
-    saveDraftToServer(view.snap.job.id, percent ?? 0);
-    toast.success(online ? 'Draft saved' : 'Draft saved on device', online ? 'Synchronising with Command Center…' : 'Offline – it will sync automatically when the connection returns.');
+    void saveDraftToServer(view.snap.job.id, percent ?? 0).then((ok) =>
+      ok ? toast.success(online ? 'Draft saved' : 'Draft saved on device', online ? 'Synchronising with Command Center…' : 'Offline – it will sync automatically when the connection returns.') : warnNotSavedOnDevice('Draft not saved on this device'),
+    );
   };
   return (
     <div className="z-30 shrink-0 border-t border-line bg-white/95 px-3 py-2.5 backdrop-blur sm:px-4">
@@ -149,8 +151,8 @@ export function ActionBar({ view, percent, extra, onSave, canSave = true }: { vi
         <div className="min-w-0 flex-1 text-2xs leading-tight text-ink-muted">
           {editable ? (
             <>
-              <span className={clsx('font-semibold', dirty ? 'text-amber-700' : 'text-teal-700')}>{dirty ? 'Unsynced changes' : 'All changes saved'}</span>
-              <span className="block truncate">Stored on device{percent !== undefined ? ` · ${percent}% complete` : ''}</span>
+              <span className={clsx('font-semibold', saveError ? 'text-red-700' : dirty ? 'text-amber-700' : 'text-teal-700')}>{saveError ? 'Not stored on this device' : dirty ? 'Unsynced changes' : 'All changes saved'}</span>
+              <span className="block truncate">{saveError ? 'Keep the app open until it is synced' : <>Stored on device{percent !== undefined ? ` · ${percent}% complete` : ''}</>}</span>
             </>
           ) : (
             <span className="inline-flex items-center gap-1">

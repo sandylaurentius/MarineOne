@@ -30,6 +30,7 @@ function Splash({ label = 'Loading Marine One…' }: { label?: string }) {
 function Boot({ children }: { children: React.ReactNode }) {
   const status = useStore((s) => s.status);
   const error = useStore((s) => s.error);
+  const { pathname } = useLocation();
   if (status === 'loading') return <Splash label="Preparing demo database (stored locally in this browser)…" />;
   if (status === 'error')
     return (
@@ -48,7 +49,15 @@ function Boot({ children }: { children: React.ReactNode }) {
         </button>
       </div>
     );
-  return <>{children}</>;
+  // Known only once the database has loaded (opening IndexedDB is asynchronous), so it is checked here, not in App.
+  // DEV is a full-height phone layout with its own warning for this (dev/Layout), so the banner is left out there.
+  const noStorage = isMemoryMode() && !(pathname === '/dev' || pathname.startsWith('/dev/'));
+  return (
+    <>
+      {noStorage && <div className="bg-amber-100 px-3 py-1 text-center text-xs text-amber-900">Browser storage is unavailable – demo data will not persist after closing this tab.</div>}
+      {children}
+    </>
+  );
 }
 
 function RoutedBoundary({ children }: { children: React.ReactNode }) {
@@ -60,7 +69,6 @@ export default function App() {
   return (
     <HashRouter>
       <Boot>
-        {isMemoryMode() && <div className="bg-amber-100 px-3 py-1 text-center text-xs text-amber-900">Browser storage is unavailable – demo data will not persist after closing this tab.</div>}
         <RoutedBoundary>
           <Suspense fallback={<Splash />}>
             <Routes>
